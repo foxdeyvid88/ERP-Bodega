@@ -1,0 +1,42 @@
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/nunito/800.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body { font-family: 'Plus Jakarta Sans', 'Nunito', system-ui, sans-serif; background: #FAF8F5; color: #17231F; margin: 0; overscroll-behavior-y: none; }
+input, select, textarea, button { font-family: inherit; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+@layer components {
+  .bodega-card { @apply bg-white rounded-[20px] shadow-card border border-[#F0ECE5]; }
+  .pressable { transition: transform .12s ease, background-color .15s ease, border-color .15s ease; }
+  .pressable:active { transform: scale(.97); }
+  .inp { @apply w-full min-h-[48px] px-3.5 rounded-2xl border border-bodega-border bg-white text-[15px] font-semibold focus:outline-none focus:border-bodega-green; }
+  .lbl { @apply block text-[12px] font-bold text-bodega-muted mb-1; }
+  .btn { @apply pressable min-h-[50px] px-4 rounded-2xl font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-50; }
+  .btn-primary { @apply btn bg-bodega-green text-white shadow-float hover:bg-bodega-greenDark; }
+  .btn-soft { @apply btn bg-bodega-greenSoft text-bodega-greenDark; }
+  .btn-ghost { @apply btn bg-bodega-bg text-bodega-muted; }
+  .btn-coral { @apply btn bg-bodega-coralSoft text-bodega-coral; }
+}
+@keyframes popIn { 0% { transform: scale(.75); opacity: 0 } 70% { transform: scale(1.06); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+.animate-pop { animation: popIn .42s cubic-bezier(.22,1,.36,1) forwards; }
+@keyframes slideUp { from { transform: translateY(100%) } to { transform: translateY(0) } }
+.animate-slide-up { animation: slideUp .24s cubic-bezier(.22,1,.36,1) forwards; }
+@keyframes pulseRing { 0% { transform: scale(.95); opacity: .7 } 70% { transform: scale(1.16); opacity: 0 } 100% { opacity: 0 } }
+.pulse-ring { animation: pulseRing 2s cubic-bezier(.24,0,.38,1) infinite; }
+.safe-b { padding-bottom: max(env(safe-area-inset-bottom), 8px); }
+@media print {
+  body * { visibility: hidden; }
+  #receipt, #receipt * { visibility: visible; }
+  #receipt { position: absolute; inset: 0; width: 80mm; }
+}

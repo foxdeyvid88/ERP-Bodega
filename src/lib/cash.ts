@@ -1,0 +1,23 @@
+import type { CashMovement, FiadoMovement, Sale, Shift } from './types'
+
+export interface ShiftSummary {
+  cashSales: number; cardSales: number; transferSales: number; fiadoSales: number
+  salesCount: number; cashAbonos: number; ingresos: number; retiros: number; gastos: number
+  expectedCash: number
+}
+
+/** Resumen de un turno de caja. Efectivo esperado = apertura + ventas en efectivo + abonos en efectivo + ingresos − retiros − gastos. */
+export function summarizeShift(shift: Shift, sales: Sale[], fiado: FiadoMovement[], movs: CashMovement[]): ShiftSummary {
+  const s = sales.filter(x => x.shift_id === shift.id && !x.voided)
+  const sum = (m: string) => s.filter(x => x.method === m).reduce((a, x) => a + x.total, 0)
+  const cashAbonos = fiado.filter(f => f.shift_id === shift.id && f.type === 'abono' && f.method === 'efectivo').reduce((a, f) => a + f.amount, 0)
+  const m = movs.filter(x => x.shift_id === shift.id)
+  const tot = (t: string) => m.filter(x => x.type === t).reduce((a, x) => a + x.amount, 0)
+  const cashSales = sum('efectivo')
+  const ingresos = tot('ingreso'), retiros = tot('retiro'), gastos = tot('gasto')
+  return {
+    cashSales, cardSales: sum('tarjeta'), transferSales: sum('transferencia'), fiadoSales: sum('fiado'),
+    salesCount: s.length, cashAbonos, ingresos, retiros, gastos,
+    expectedCash: shift.opening_cash + cashSales + cashAbonos + ingresos - retiros - gastos,
+  }
+}
