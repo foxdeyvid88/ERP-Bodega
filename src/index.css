@@ -1,32 +1,35 @@
-@import '@fontsource/plus-jakarta-sans/500.css';
-@import '@fontsource/plus-jakarta-sans/600.css';
-@import '@fontsource/plus-jakarta-sans/700.css';
-@import '@fontsource/plus-jakarta-sans/800.css';
-@import '@fontsource/nunito/600.css';
-@import '@fontsource/nunito/700.css';
-@import '@fontsource/nunito/800.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/sora/600.css';
+@import '@fontsource/sora/700.css';
+@import '@fontsource/sora/800.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
 html, body, #root { height: 100%; }
-body { font-family: 'Plus Jakarta Sans', 'Nunito', system-ui, sans-serif; background: #FAF8F5; color: #17231F; margin: 0; overscroll-behavior-y: none; }
+body { font-family: Inter, system-ui, sans-serif; background: #F1F4F8; color: #101C35; -webkit-font-smoothing: antialiased; margin: 0; overscroll-behavior-y: none; }
 input, select, textarea, button { font-family: inherit; }
+h1, h2, h3, .font-display { font-family: Sora, Inter, sans-serif; letter-spacing: -0.01em; }
+:focus-visible { outline: 2px solid #326BE6; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 @layer components {
-  .bodega-card { @apply bg-white rounded-[20px] shadow-card border border-[#F0ECE5]; }
+  .bodega-card { @apply bg-white rounded-2xl shadow-card border border-line; }
   .pressable { transition: transform .12s ease, background-color .15s ease, border-color .15s ease; }
   .pressable:active { transform: scale(.97); }
-  .inp { @apply w-full min-h-[48px] px-3.5 rounded-2xl border border-bodega-border bg-white text-[15px] font-semibold focus:outline-none focus:border-bodega-green; }
-  .lbl { @apply block text-[12px] font-bold text-bodega-muted mb-1; }
-  .btn { @apply pressable min-h-[50px] px-4 rounded-2xl font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-50; }
-  .btn-primary { @apply btn bg-bodega-green text-white shadow-float hover:bg-bodega-greenDark; }
-  .btn-soft { @apply btn bg-bodega-greenSoft text-bodega-greenDark; }
-  .btn-ghost { @apply btn bg-bodega-bg text-bodega-muted; }
-  .btn-coral { @apply btn bg-bodega-coralSoft text-bodega-coral; }
+  .inp { @apply w-full min-h-[48px] px-3.5 rounded-xl border border-line bg-white text-[15px] font-medium focus:outline-none focus:border-electric focus:ring-2 focus:ring-electric/20; }
+  .lbl { @apply block text-[12px] font-semibold text-muted mb-1; }
+  .btn { @apply pressable min-h-[48px] px-4 rounded-xl font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50; }
+  .btn-primary { @apply btn bg-electric text-white shadow-float hover:bg-electricDark; }
+  .btn-soft { @apply btn bg-electricSoft text-electricDark; }
+  .btn-ghost { @apply btn bg-white border border-line text-midnight; }
+  .btn-coral { @apply btn bg-critSoft text-crit; }
 }
 @keyframes popIn { 0% { transform: scale(.75); opacity: 0 } 70% { transform: scale(1.06); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
 .animate-pop { animation: popIn .42s cubic-bezier(.22,1,.36,1) forwards; }

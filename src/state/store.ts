@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
 import { supabase, cloudConfigured } from '../lib/supabase'
 import { hashPin, newSalt, verifyPin } from '../lib/pin'
+import { friendlyError, isNetworkError } from '../lib/errors'
 import { nowIso, uid } from '../lib/format'
 import { guessIcon } from '../lib/icons'
 import { summarizeShift } from '../lib/cash'
@@ -27,15 +28,14 @@ const emptyData = (): Data => ({
   sales: [], saleItems: [], fiado: [], cashMovs: [],
 })
 
-type Table =
-  | 'stores' | 'staff' | 'products' | 'customers' | 'shifts' | 'sales' | 'sale_items'
-  | 'fiado_movements' | 'cash_movements' | 'stock_movements'
-export interface Op { id: string; table: Table; kind: 'insert' | 'update'; row: Record<string, any>; attempts: number }
+/** Operación pendiente de enviar: una llamada a una función del servidor (RPC). El servidor valida todo; el cliente no escribe tablas. */
+export interface Op { id: string; rpc: string; args: Record<string, any>; attempts: number }
+type NewOp = { rpc: string; args: Record<string, any> }
 
 export type Mode = 'none' | 'demo' | 'cloud'
 export type Screen = 'vender' | 'cobrar' | 'lista'
 
-interface Persisted extends Data { outbox: Op[]; deviceStoreId: string | null; mode: Mode }
+interface Persisted extends Data { outbox: Op[]; deviceStoreId: string | null; mode: Mode; staffId?: string | null; token?: string | null; tokenExp?: string | null }
 
 interface AppState extends Data {
   ready: boolean
@@ -49,6 +49,8 @@ interface AppState extends Data {
   outbox: Op[]
   deviceStoreId: string | null
   staffId: string | null // quién tiene el turno (PIN)
+  token: string | null // token de turno entregado por el servidor al verificar el PIN
+  tokenExp: string | null
   cart: CartLine[]
   screen: Screen
   lastSaleId: string | null
@@ -68,7 +70,7 @@ interface AppState extends Data {
 
   // dispositivo y turno de usuario
   setDeviceStore(id: string): void
-  loginStaff(id: string, pin: string): Promise<boolean>
+  loginStaff(id: string, pin: string): Promise<string | null>
   logoutStaff(): void
 
   // carrito
@@ -98,9 +100,9 @@ interface AppState extends Data {
   addCashMovement(type: CashMovement['type'], amount: number, note: string): void
 
   // administración
-  addStore(name: string, comuna: string): string
-  saveStaff(a: { id?: string; name: string; role: Role; store_id: string | null; pin?: string }): Promise<void>
-  deactivateStaff(id: string): void
+  addStore(name: string, comuna: string): Promise<string | null>
+  saveStaff(a: { id?: string; name: string; role: Role; store_id: string | null; pin?: string }): Promise<string | null>
+  deactivateStaff(id: string): Promise<string | null>
 }
 
 const DATA_KEYS: (keyof Data)[] = ['company', 'stores', 'staff', 'products', 'customers', 'shifts', 'sales', 'saleItems', 'fiado', 'cashMovs']
@@ -110,13 +112,27 @@ const storageKey = (mode: Mode, userId: string | null) => (mode === 'demo' ? 'bo
 
 export const useApp = create<AppState>((set, get) => {
   /** Encola una operación y trata de enviarla. */
-  const enqueue = (...ops: Omit<Op, 'id' | 'attempts'>[]) => {
+  const enqueue = (...ops: NewOp[]) => {
     if (get().mode !== 'cloud') return
-    set(s => ({ outbox: [...s.outbox, ...ops.map(o => ({ ...o, id: uid(), attempts: 0 }))] }))
+    const p_token = get().token
+    set(s => ({ outbox: [...s.outbox, ...ops.map(o => ({ ...o, args: { p_token, ...o.args }, id: uid(), attempts: 0 }))] }))
     void get().flush()
+  }
+  /** Llamada inmediata al servidor (para acciones que no pueden quedar en cola, como crear usuarios con PIN). */
+  const callNow = async (rpc: string, args: Record<string, any>): Promise<string | null> => {
+    if (!supabase) return 'Sin conexión con el servidor.'
+    if (!navigator.onLine) return 'Necesitas internet para esto.'
+    const { error } = await supabase.rpc(rpc, { p_token: get().token, ...args })
+    if (error) return friendlyError(error.message)
+    await get().pull()
+    return null
   }
   const currentStaff = () => get().staff.find(s => s.id === get().staffId) ?? null
   const staffName = () => currentStaff()?.name ?? ''
+  const productRpc = (p: Product, initialStock = 0): NewOp => ({ rpc: 'save_product', args: {
+    p_id: p.id, p_store_id: p.store_id, p_name: p.name, p_unit: p.unit, p_barcode: p.barcode || null, p_price: p.price, p_cost: p.cost,
+    p_min_stock: p.min_stock, p_icon: p.icon, p_active: p.active, p_initial_stock: initialStock,
+  } })
   const openShiftFor = (storeId: string | null) =>
     get().shifts.find(s => s.store_id === storeId && !s.closed_at) ?? null
 
@@ -125,7 +141,7 @@ export const useApp = create<AppState>((set, get) => {
     ready: false, mode: 'none', userEmail: null, userId: null,
     online: typeof navigator === 'undefined' ? true : navigator.onLine,
     syncing: false, syncError: null, lastSyncAt: null, outbox: [], deviceStoreId: null,
-    staffId: null, cart: [], screen: 'vender', lastSaleId: null,
+    staffId: null, token: null, tokenExp: null, cart: [], screen: 'vender', lastSaleId: null,
 
     /* ───────── sesión ───────── */
     async init() {
@@ -135,14 +151,16 @@ export const useApp = create<AppState>((set, get) => {
         const u = data.session?.user
         if (u) {
           const snap = await idbGet<Persisted>(storageKey('cloud', u.id))
-          set({ ...(snap ?? emptyData()), outbox: snap?.outbox ?? [], deviceStoreId: snap?.deviceStoreId ?? null, mode: 'cloud', userId: u.id, userEmail: u.email ?? null, ready: true })
+          const live = snap?.token && snap.tokenExp && new Date(snap.tokenExp).getTime() > Date.now()
+          set({ ...(snap ?? emptyData()), outbox: snap?.outbox ?? [], deviceStoreId: snap?.deviceStoreId ?? null, mode: 'cloud', userId: u.id, userEmail: u.email ?? null, ready: true,
+            staffId: live ? snap!.staffId ?? null : null, token: live ? snap!.token ?? null : null, tokenExp: live ? snap!.tokenExp ?? null : null })
           void get().pull()
           return
         }
       }
       if (savedMode === 'demo') {
         const snap = await idbGet<Persisted>(storageKey('demo', null))
-        if (snap) { set({ ...snap, mode: 'demo', ready: true }); return }
+        if (snap) { set({ ...snap, mode: 'demo', ready: true, staffId: null, token: null, tokenExp: null }); return }
       }
       set({ ready: true, mode: 'none' })
     },
@@ -152,7 +170,7 @@ export const useApp = create<AppState>((set, get) => {
       if (error || !data.user) return error?.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.' : error?.message ?? 'No se pudo iniciar sesión.'
       localStorage.setItem('bodega:mode', 'cloud')
       const snap = await idbGet<Persisted>(storageKey('cloud', data.user.id))
-      set({ ...(snap ?? emptyData()), outbox: snap?.outbox ?? [], deviceStoreId: snap?.deviceStoreId ?? null, mode: 'cloud', userId: data.user.id, userEmail: data.user.email ?? null, staffId: null })
+      set({ ...(snap ?? emptyData()), outbox: snap?.outbox ?? [], deviceStoreId: snap?.deviceStoreId ?? null, mode: 'cloud', userId: data.user.id, userEmail: data.user.email ?? null, staffId: null, token: null, tokenExp: null })
       await get().pull()
       return null
     },
@@ -164,11 +182,11 @@ export const useApp = create<AppState>((set, get) => {
       return get().signIn(email, password)
     },
     async signOut() {
-      const { mode, userId } = get()
-      if (mode === 'cloud' && supabase) await supabase.auth.signOut()
+      const { mode, userId, token } = get()
+      if (mode === 'cloud' && supabase) { if (token) await supabase.rpc('staff_logout', { p_token: token }); await supabase.auth.signOut() }
       if (mode === 'demo') { await idbDel(storageKey('demo', null)); localStorage.removeItem('bodega:mode') }
       void userId
-      set({ ...emptyData(), mode: 'none', userEmail: null, userId: null, staffId: null, cart: [], outbox: [], deviceStoreId: null, screen: 'vender' })
+      set({ ...emptyData(), mode: 'none', userEmail: null, userId: null, staffId: null, token: null, tokenExp: null, cart: [], outbox: [], deviceStoreId: null, screen: 'vender' })
     },
     async startDemo() {
       const d = await buildDemo()
@@ -177,15 +195,11 @@ export const useApp = create<AppState>((set, get) => {
     },
     async createCompany({ company, store, comuna, ownerName, pin }) {
       if (!supabase) return 'Supabase aún no está configurado.'
-      const storeId = uid()
-      const { data, error } = await supabase.rpc('create_company', { p_company: company, p_store_id: storeId, p_store: store, p_comuna: comuna })
-      if (error) return error.message
-      const companyId = data as string
-      const salt = newSalt()
-      const owner: Staff = { id: uid(), store_id: null, name: ownerName, role: 'owner', pin_hash: await hashPin(pin, salt), pin_salt: salt, active: true }
-      const { data: st } = await supabase.from('stores').select('*').eq('company_id', companyId)
-      set({ company: { id: companyId, name: company }, stores: (st as Store[]) ?? [{ id: storeId, name: store, comuna, active: true }], staff: [owner], deviceStoreId: storeId })
-      enqueue({ table: 'staff', kind: 'insert', row: owner })
+      const { error } = await supabase.rpc('create_company', { p_company: company, p_store_id: uid(), p_store: store, p_comuna: comuna, p_owner_name: ownerName, p_owner_pin: pin })
+      if (error) return friendlyError(error.message)
+      await get().pull()
+      const st = get().stores[0]
+      if (st) set({ deviceStoreId: st.id })
       return null
     },
 
@@ -199,25 +213,16 @@ export const useApp = create<AppState>((set, get) => {
       try {
         while (get().outbox.length) {
           const op = get().outbox[0]
-          const row: Record<string, any> = { ...op.row, company_id: company.id }
-          let error: { message: string; code?: string } | null = null
-          try {
-            if (op.kind === 'insert') ({ error } = await supabase.from(op.table).upsert(row, { onConflict: 'id', ignoreDuplicates: true }))
-            else { const { id, ...rest } = row; ({ error } = await supabase.from(op.table).update(rest).eq('id', id)) }
-          } catch (e: any) { error = { message: 'network ' + (e?.message ?? '') } }
+          let error: { message: string } | null = null
+          try { ({ error } = await supabase.rpc(op.rpc, op.args)) } catch (e: any) { error = { message: 'network ' + (e?.message ?? '') } }
           if (!error) { set(s => ({ outbox: s.outbox.filter(o => o.id !== op.id) })); continue }
-          const isNetwork = error.message.startsWith('network') || /fetch/i.test(error.message)
-          if (isNetwork) { set({ syncError: 'Sin conexión. Se enviará cuando vuelva internet.' }); break }
-          // Error del servidor: reintenta algunas veces y luego descarta para no bloquear la cola.
-          if (op.attempts >= 3) {
-            console.error('Operación descartada', op, error)
-            set(s => ({ outbox: s.outbox.filter(o => o.id !== op.id), syncError: `No se pudo guardar un cambio (${op.table}): ${error!.message}` }))
-          } else {
-            set(s => ({ outbox: s.outbox.map(o => o.id === op.id ? { ...o, attempts: o.attempts + 1 } : o), syncError: error!.message }))
-          }
-          break
+          if (isNetworkError(error.message)) { set({ syncError: 'Sin conexión. Se enviará cuando vuelva internet.' }); break }
+          // El servidor rechazó la operación (regla de negocio, permiso o sesión vencida): se descarta para no bloquear la cola
+          // y se vuelve a bajar el estado real del servidor, que es el que manda.
+          console.warn('Operación rechazada por el servidor', op.rpc, error.message)
+          set(s => ({ outbox: s.outbox.filter(o => o.id !== op.id), syncError: `${friendlyError(error!.message)} (se deshizo un cambio)` }))
         }
-        if (get().outbox.length === 0) { set({ syncError: null }); await get().pull() }
+        if (get().outbox.length === 0) { const err = get().syncError; await get().pull(); if (!get().syncError && !err?.includes('deshizo')) set({ syncError: null }) }
       } finally { set({ syncing: false }) }
     },
     async pull() {
@@ -256,7 +261,7 @@ export const useApp = create<AppState>((set, get) => {
           return s
         })
         set({
-          company: companies[0] ?? null, stores, staff, customers,
+          company: companies[0] ?? null, stores, staff, customers: customers.map(c => ({ ...c, debt: num(c.debt) })),
           products: products.map(p => ({ ...p, stock: num(p.stock), min_stock: num(p.min_stock), barcode: p.barcode ?? '' })),
           shifts, sales: salesClean, saleItems, fiado, cashMovs, lastSyncAt: nowIso(), syncError: null,
         })
@@ -269,12 +274,27 @@ export const useApp = create<AppState>((set, get) => {
     setDeviceStore(id) { set({ deviceStoreId: id, cart: [], screen: 'vender' }) },
     async loginStaff(id, pin) {
       const s = get().staff.find(x => x.id === id && x.active)
-      if (!s) return false
-      const ok = await verifyPin(pin, s.pin_hash, s.pin_salt)
-      if (ok) set({ staffId: id, cart: [], screen: 'vender', deviceStoreId: s.store_id ?? get().deviceStoreId ?? get().stores[0]?.id ?? null })
-      return ok
+      if (!s) return 'Usuario no encontrado.'
+      if (get().mode === 'demo') {
+        const ok = await verifyPin(pin, s.pin_hash ?? '', s.pin_salt ?? '')
+        if (!ok) return 'PIN incorrecto, intenta de nuevo.'
+        set({ staffId: id, cart: [], screen: 'vender', deviceStoreId: s.store_id ?? get().deviceStoreId ?? get().stores[0]?.id ?? null })
+        return null
+      }
+      // Nube: el PIN lo verifica el servidor (con bloqueo por intentos). Se necesita internet para iniciar turno.
+      if (!supabase || !navigator.onLine) return 'Necesitas internet para iniciar tu turno.'
+      const { data, error } = await supabase.rpc('staff_login', { p_staff_id: id, p_pin: pin, p_store_id: get().deviceStoreId })
+      if (error) return friendlyError(error.message)
+      const r = data as { ok: boolean; error?: string; left?: number; token?: string; store_id?: string | null; expires_at?: string }
+      if (!r.ok) return r.error === 'bloqueado' ? 'Demasiados intentos. Espera 5 minutos o pide ayuda al dueño.' : `PIN incorrecto${r.left ? ` (te quedan ${r.left} intentos)` : ''}.`
+      set({ staffId: id, token: r.token!, tokenExp: r.expires_at ?? null, cart: [], screen: 'vender', deviceStoreId: r.store_id ?? get().deviceStoreId })
+      return null
     },
-    logoutStaff() { set({ staffId: null, cart: [], screen: 'vender' }) },
+    logoutStaff() {
+      const { mode, token } = get()
+      if (mode === 'cloud' && token && supabase && navigator.onLine) void supabase.rpc('staff_logout', { p_token: token })
+      set({ staffId: null, token: null, tokenExp: null, cart: [], screen: 'vender' })
+    },
 
     /* ───────── carrito ───────── */
     setScreen(screen) { set({ screen }) },
@@ -320,11 +340,11 @@ export const useApp = create<AppState>((set, get) => {
         customers: mov ? s.customers.map(c => c.id === customerId ? { ...c, debt: c.debt + total } : c) : s.customers,
         cart: [], lastSaleId: sale.id, screen: 'lista',
       }))
-      enqueue(
-        { table: 'sales', kind: 'insert', row: sale },
-        ...items.map(i => ({ table: 'sale_items' as Table, kind: 'insert' as const, row: i })),
-        ...(mov ? [{ table: 'fiado_movements' as Table, kind: 'insert' as const, row: mov }] : []),
-      )
+      // Solo se envía qué producto y cuántos; el precio y el total los calcula el servidor.
+      enqueue({ rpc: 'create_sale', args: {
+        p_id: sale.id, p_store_id: deviceStoreId, p_items: lines.map(({ l }) => ({ product_id: l.productId, qty: l.qty })),
+        p_method: method, p_cash_received: sale.cash_received, p_customer_id: sale.customer_id, p_created_at: sale.created_at,
+      } })
       return sale
     },
     voidSale(id) {
@@ -338,7 +358,7 @@ export const useApp = create<AppState>((set, get) => {
         fiado: s.fiado.filter(f => f.sale_id !== id),
         lastSaleId: null, screen: 'vender',
       }))
-      enqueue({ table: 'sales', kind: 'update', row: { id, voided: true } })
+      enqueue({ rpc: 'void_sale', args: { p_sale_id: id } })
     },
 
     /* ───────── productos ───────── */
@@ -349,7 +369,7 @@ export const useApp = create<AppState>((set, get) => {
         const next: Product = { ...existing, ...p, icon: p.icon ?? existing.icon }
         set(s => ({ products: s.products.map(x => x.id === next.id ? next : x) }))
         // el stock NO se envía en updates: lo manejan los movimientos de stock
-        enqueue({ table: 'products', kind: 'update', row: { id: next.id, name: next.name, unit: next.unit, barcode: next.barcode || null, price: next.price, cost: next.cost, min_stock: next.min_stock, icon: next.icon, active: next.active } })
+        enqueue(productRpc(next))
         return next.id
       }
       const prod: Product = {
@@ -357,23 +377,20 @@ export const useApp = create<AppState>((set, get) => {
         stock: p.stock ?? 0, min_stock: p.min_stock ?? 0, icon: p.icon ?? guessIcon(p.name), active: true,
       }
       set(s => ({ products: [...s.products, prod] }))
-      enqueue({ table: 'products', kind: 'insert', row: { ...prod, barcode: prod.barcode || null } })
+      enqueue(productRpc(prod, prod.stock))
       return prod.id
     },
     archiveProduct(id) {
-      set(s => ({ products: s.products.map(p => p.id === id ? { ...p, active: false } : p) }))
-      enqueue({ table: 'products', kind: 'update', row: { id, active: false } })
+      const p = get().products.find(x => x.id === id)
+      if (!p) return
+      set(s => ({ products: s.products.map(x => x.id === id ? { ...x, active: false } : x) }))
+      enqueue(productRpc({ ...p, active: false }))
     },
     restock(productId, qty, cost, note) {
       const p = get().products.find(x => x.id === productId)
       if (!p || qty <= 0) return
       set(s => ({ products: s.products.map(x => x.id === productId ? { ...x, stock: x.stock + qty, cost: cost && cost > 0 ? cost : x.cost } : x) }))
-      const ops: Omit<Op, 'id' | 'attempts'>[] = [{
-        table: 'stock_movements', kind: 'insert',
-        row: { id: uid(), store_id: p.store_id, product_id: productId, delta: qty, reason: 'ingreso', note, staff_name: staffName(), created_at: nowIso() },
-      }]
-      if (cost && cost > 0 && cost !== p.cost) ops.push({ table: 'products', kind: 'update', row: { id: productId, cost } })
-      enqueue(...ops)
+      enqueue({ rpc: 'restock', args: { p_id: uid(), p_product_id: productId, p_qty: qty, p_cost: cost && cost > 0 ? cost : null, p_note: note } })
     },
 
     /* ───────── fiado ───────── */
@@ -382,12 +399,12 @@ export const useApp = create<AppState>((set, get) => {
       if (existing) {
         const next = { ...existing, ...c }
         set(s => ({ customers: s.customers.map(x => x.id === next.id ? next : x) }))
-        enqueue({ table: 'customers', kind: 'update', row: { id: next.id, name: next.name, phone: next.phone, active: next.active } })
+        enqueue({ rpc: 'save_customer', args: { p_id: next.id, p_store_id: next.store_id, p_name: next.name, p_phone: next.phone, p_active: next.active } })
         return next.id
       }
       const cu: Customer = { id: uid(), store_id: c.store_id ?? get().deviceStoreId!, name: c.name, phone: c.phone ?? '', debt: 0, last_notice_at: null, active: true }
       set(s => ({ customers: [...s.customers, cu] }))
-      enqueue({ table: 'customers', kind: 'insert', row: cu })
+      enqueue({ rpc: 'save_customer', args: { p_id: cu.id, p_store_id: cu.store_id, p_name: cu.name, p_phone: cu.phone, p_active: true } })
       return cu.id
     },
     addFiado(customerId, amount, detail) {
@@ -395,7 +412,7 @@ export const useApp = create<AppState>((set, get) => {
       if (!c || amount <= 0) return
       const mov: FiadoMovement = { id: uid(), store_id: c.store_id, customer_id: customerId, sale_id: null, shift_id: openShiftFor(c.store_id)?.id ?? null, type: 'fiado', method: null, amount, detail, staff_name: staffName(), created_at: nowIso() }
       set(s => ({ fiado: [...s.fiado, mov], customers: s.customers.map(x => x.id === customerId ? { ...x, debt: x.debt + amount } : x) }))
-      enqueue({ table: 'fiado_movements', kind: 'insert', row: mov })
+      enqueue({ rpc: 'add_fiado', args: { p_id: mov.id, p_customer_id: customerId, p_amount: amount, p_detail: detail } })
     },
     addAbono(customerId, amount, method) {
       const c = get().customers.find(x => x.id === customerId)
@@ -404,12 +421,12 @@ export const useApp = create<AppState>((set, get) => {
       if (a <= 0) return
       const mov: FiadoMovement = { id: uid(), store_id: c.store_id, customer_id: customerId, sale_id: null, shift_id: openShiftFor(c.store_id)?.id ?? null, type: 'abono', method, amount: a, detail: `Abono en ${method}`, staff_name: staffName(), created_at: nowIso() }
       set(s => ({ fiado: [...s.fiado, mov], customers: s.customers.map(x => x.id === customerId ? { ...x, debt: x.debt - a } : x) }))
-      enqueue({ table: 'fiado_movements', kind: 'insert', row: mov })
+      enqueue({ rpc: 'add_abono', args: { p_id: mov.id, p_customer_id: customerId, p_amount: a, p_method: method } })
     },
     markNotice(customerId) {
       const at = nowIso()
       set(s => ({ customers: s.customers.map(x => x.id === customerId ? { ...x, last_notice_at: at } : x) }))
-      enqueue({ table: 'customers', kind: 'update', row: { id: customerId, last_notice_at: at } })
+      enqueue({ rpc: 'mark_notice', args: { p_customer_id: customerId } })
     },
 
     /* ───────── caja ───────── */
@@ -419,7 +436,7 @@ export const useApp = create<AppState>((set, get) => {
       const st = currentStaff()
       const sh: Shift = { id: uid(), store_id: deviceStoreId, staff_id: st?.id ?? null, staff_name: st?.name ?? '', opening_cash: openingCash, opened_at: nowIso(), closed_at: null, expected_cash: null, counted_cash: null, note: '' }
       set(s => ({ shifts: [...s.shifts, sh] }))
-      enqueue({ table: 'shifts', kind: 'insert', row: sh })
+      enqueue({ rpc: 'open_shift', args: { p_id: sh.id, p_store_id: sh.store_id, p_opening_cash: openingCash } })
     },
     closeShift(countedCash, note) {
       const sh = openShiftFor(get().deviceStoreId)
@@ -428,37 +445,38 @@ export const useApp = create<AppState>((set, get) => {
       const expected = summarizeShift(sh, sales, fiado, cashMovs).expectedCash
       const closed_at = nowIso()
       set(s => ({ shifts: s.shifts.map(x => x.id === sh.id ? { ...x, closed_at, expected_cash: expected, counted_cash: countedCash, note } : x), cart: [] }))
-      enqueue({ table: 'shifts', kind: 'update', row: { id: sh.id, closed_at, expected_cash: expected, counted_cash: countedCash, note } })
+      enqueue({ rpc: 'close_shift', args: { p_shift_id: sh.id, p_counted: countedCash, p_note: note } }) // el efectivo esperado lo recalcula el servidor
     },
     addCashMovement(type, amount, note) {
       const sh = openShiftFor(get().deviceStoreId)
       if (!sh || amount <= 0) return
       const m: CashMovement = { id: uid(), store_id: sh.store_id, shift_id: sh.id, type, amount, note, staff_name: staffName(), created_at: nowIso() }
       set(s => ({ cashMovs: [...s.cashMovs, m] }))
-      enqueue({ table: 'cash_movements', kind: 'insert', row: m })
+      enqueue({ rpc: 'add_cash_movement', args: { p_id: m.id, p_shift_id: sh.id, p_type: type, p_amount: amount, p_note: note } })
     },
 
     /* ───────── administración ───────── */
-    addStore(name, comuna) {
-      const st: Store = { id: uid(), name, comuna, active: true }
-      set(s => ({ stores: [...s.stores, st] }))
-      enqueue({ table: 'stores', kind: 'insert', row: st })
-      return st.id
+    async addStore(name, comuna) {
+      const id = uid()
+      if (get().mode === 'cloud') return callNow('add_store', { p_id: id, p_name: name, p_comuna: comuna })
+      set(s => ({ stores: [...s.stores, { id, name, comuna, active: true }] }))
+      return null
     },
     async saveStaff({ id, name, role, store_id, pin }) {
       const existing = id ? get().staff.find(s => s.id === id) : undefined
+      if (get().mode === 'cloud') {
+        return callNow('save_staff', { p_id: existing?.id ?? uid(), p_name: name, p_role: existing?.role ?? role, p_store_id: store_id, p_pin: pin ?? null })
+      }
       let hash = existing?.pin_hash ?? '', salt = existing?.pin_salt ?? ''
       if (pin) { salt = newSalt(); hash = await hashPin(pin, salt) }
       const next: Staff = { id: existing?.id ?? uid(), name, role, store_id, pin_hash: hash, pin_salt: salt, active: existing?.active ?? true }
       set(s => ({ staff: existing ? s.staff.map(x => x.id === next.id ? next : x) : [...s.staff, next] }))
-      if (existing) {
-        const { id: _i, ...rest } = next as any
-        enqueue({ table: 'staff', kind: 'update', row: { id: next.id, ...rest } })
-      } else enqueue({ table: 'staff', kind: 'insert', row: next })
+      return null
     },
-    deactivateStaff(id) {
+    async deactivateStaff(id) {
+      if (get().mode === 'cloud') return callNow('deactivate_staff', { p_id: id })
       set(s => ({ staff: s.staff.map(x => x.id === id ? { ...x, active: false } : x) }))
-      enqueue({ table: 'staff', kind: 'update', row: { id, active: false } })
+      return null
     },
   }
 })
@@ -478,6 +496,7 @@ useApp.subscribe(s => {
     snap.saleItems = s.saleItems.filter(i => keepIds.has(i.sale_id))
     snap.outbox = s.outbox
     snap.deviceStoreId = s.deviceStoreId
+    if (s.mode === 'cloud') { snap.staffId = s.staffId; snap.token = s.token; snap.tokenExp = s.tokenExp }
     snap.mode = s.mode
     void idbSet(storageKey(s.mode, s.userId), snap)
   }, 250)

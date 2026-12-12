@@ -4,7 +4,7 @@ import { Field, Icon, Sheet, toast } from '../ui/kit'
 import { clp, relTime } from '../lib/format'
 import type { Customer } from '../lib/types'
 
-const COLORS = ['bg-[#E8F7F2] text-[#0B7E5E]', 'bg-[#FFF1ED] text-[#C84E31]', 'bg-[#EEF2FF] text-[#3B5BDB]', 'bg-[#FEF3C7] text-[#B45309]']
+const COLORS = ['bg-[#E8EFFD] text-[#2552B8]', 'bg-[#FEECEC] text-[#DC2626]', 'bg-[#E6FAFC] text-[#0E8FA3]', 'bg-[#FEF3C7] text-[#B45309]']
 const initials = (n: string) => n.replace(/^(Sra\.|Sr\.|Doña|Don)\s+/i, '').split(' ').slice(0, 2).map(x => x[0]).join('').toUpperCase()
 
 export default function Fiado() {
@@ -20,7 +20,7 @@ export default function Fiado() {
   return (
     <div className="px-5 pt-3 pb-8 max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-3"><h1 className="text-[28px] font-extrabold">Fiado</h1><button className="btn-primary !min-h-[44px]" onClick={() => setNewOpen(true)}><Icon name="plus" className="w-4 h-4" />Cliente</button></div>
-      <div className="bodega-card p-4 mb-3 bg-bodega-ink !border-bodega-ink text-white">
+      <div className="bodega-card p-4 mb-3 bg-midnight !border-midnight text-white">
         <p className="text-[13px] font-semibold text-white/70">Te deben en total</p><p className="text-[34px] font-extrabold leading-tight">{clp(total)}</p>
       </div>
       <input className="inp mb-3" placeholder="Buscar cliente" value={q} onChange={e => setQ(e.target.value)} />
@@ -28,11 +28,11 @@ export default function Fiado() {
         {list.map((c, i) => (
           <button key={c.id} onClick={() => setSel(c.id)} className="pressable bodega-card w-full p-3.5 flex items-center gap-3 text-left">
             <span className={`w-11 h-11 rounded-full font-extrabold flex items-center justify-center ${COLORS[i % COLORS.length]}`}>{initials(c.name)}</span>
-            <span className="flex-1 min-w-0"><span className="block font-bold text-[15px] truncate">{c.name}</span><span className="block text-[12px] text-bodega-muted">{c.last_notice_at ? `Último aviso ${relTime(c.last_notice_at).toLowerCase()}` : 'Sin avisos'}</span></span>
-            <span className={`font-extrabold text-[16px] ${c.debt > 0 ? 'text-bodega-coral' : 'text-bodega-greenDark'}`}>{clp(c.debt)}</span>
+            <span className="flex-1 min-w-0"><span className="block font-bold text-[15px] truncate">{c.name}</span><span className="block text-[12px] text-muted">{c.last_notice_at ? `Último aviso ${relTime(c.last_notice_at).toLowerCase()}` : 'Sin avisos'}</span></span>
+            <span className={`font-extrabold text-[16px] ${c.debt > 0 ? 'text-crit' : 'text-electricDark'}`}>{clp(c.debt)}</span>
           </button>
         ))}
-        {!list.length && <div className="bodega-card p-6 text-center text-bodega-muted font-semibold">No hay clientes con fiado.</div>}
+        {!list.length && <div className="bodega-card p-6 text-center text-muted font-semibold">No hay clientes con fiado.</div>}
       </div>
       {selected && <Detail c={selected} onClose={() => setSel(null)} />}
       {newOpen && <NewClient onClose={() => setNewOpen(false)} />}
@@ -67,7 +67,7 @@ function Detail({ c, onClose }: { c: Customer; onClose: () => void }) {
   }
   return (
     <Sheet open onClose={onClose}>
-      <div className="flex items-start justify-between mb-1"><div><h3 className="text-[20px] font-extrabold">{c.name}</h3><p className="text-[13px] text-bodega-muted">{c.phone || 'Sin teléfono'}</p></div><div className="text-right"><p className="text-[12px] font-bold text-bodega-muted">Deuda</p><p className="text-[24px] font-extrabold text-bodega-coral">{clp(c.debt)}</p></div></div>
+      <div className="flex items-start justify-between mb-1"><div><h3 className="text-[20px] font-extrabold">{c.name}</h3><p className="text-[13px] text-muted">{c.phone || 'Sin teléfono'}</p></div><div className="text-right"><p className="text-[12px] font-bold text-muted">Deuda</p><p className="text-[24px] font-extrabold text-crit">{clp(c.debt)}</p></div></div>
       <div className="grid grid-cols-3 gap-2 my-3">
         <button className="btn-primary !min-h-[44px] text-[13px]" onClick={() => setMode('abono')}>Abonar</button>
         <button className="btn-soft !min-h-[44px] text-[13px]" onClick={() => setMode('fiado')}>Anotar</button>
@@ -76,7 +76,7 @@ function Detail({ c, onClose }: { c: Customer; onClose: () => void }) {
       {mode === 'abono' && (
         <div className="bodega-card p-3.5 space-y-3 mb-3">
           <Field label="Monto del abono"><input className="inp !text-[18px] !font-extrabold" inputMode="numeric" autoFocus value={amt} onChange={e => setAmt(e.target.value.replace(/\D/g, ''))} /></Field>
-          <div className="grid grid-cols-3 gap-1.5">{['efectivo', 'transferencia', 'tarjeta'].map(m => <button key={m} onClick={() => setMethod(m)} className={`pressable py-2 rounded-xl text-[12px] font-extrabold capitalize ${method === m ? 'bg-bodega-green text-white' : 'bg-bodega-bg'}`}>{m}</button>)}</div>
+          <div className="grid grid-cols-3 gap-1.5">{['efectivo', 'transferencia', 'tarjeta'].map(m => <button key={m} onClick={() => setMethod(m)} className={`pressable py-2 rounded-xl text-[12px] font-extrabold capitalize ${method === m ? 'bg-electric text-white' : 'bg-canvas'}`}>{m}</button>)}</div>
           <button className="btn-primary w-full" onClick={() => { if (!n) return toast('Ingresa un monto', 'coral'); act.addAbono(c.id, n, method); toast(`Abono de ${clp(Math.min(n, c.debt))} registrado`); setMode('hist'); setAmt('') }}>Registrar abono</button>
         </div>
       )}
@@ -87,15 +87,15 @@ function Detail({ c, onClose }: { c: Customer; onClose: () => void }) {
           <button className="btn-primary w-full" onClick={() => { if (!n) return toast('Ingresa un monto', 'coral'); act.addFiado(c.id, n, detail.trim() || 'Fiado manual'); toast('Fiado anotado'); setMode('hist'); setAmt(''); setDetail('') }}>Anotar fiado</button>
         </div>
       )}
-      <p className="text-[12px] font-extrabold uppercase tracking-wider text-bodega-muted mb-2 flex items-center gap-1.5"><Icon name="history" className="w-4 h-4" />Historial</p>
+      <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted mb-2 flex items-center gap-1.5"><Icon name="history" className="w-4 h-4" />Historial</p>
       <div className="space-y-2 max-h-[40dvh] overflow-y-auto no-scrollbar">
         {mov.map(m => (
-          <div key={m.id} className="bg-bodega-bg rounded-2xl p-3 flex justify-between gap-3">
-            <div className="min-w-0"><p className="font-bold text-[13px]">{m.type === 'abono' ? 'Abono' : 'Fiado'} <span className="font-medium text-bodega-muted">· {relTime(m.created_at)}</span></p><p className="text-[12px] text-bodega-muted truncate">{m.detail}{m.staff_name ? ` · ${m.staff_name}` : ''}</p></div>
-            <p className={`font-extrabold ${m.type === 'abono' ? 'text-bodega-greenDark' : 'text-bodega-coral'}`}>{m.type === 'abono' ? '−' : '+'}{clp(m.amount)}</p>
+          <div key={m.id} className="bg-canvas rounded-2xl p-3 flex justify-between gap-3">
+            <div className="min-w-0"><p className="font-bold text-[13px]">{m.type === 'abono' ? 'Abono' : 'Fiado'} <span className="font-medium text-muted">· {relTime(m.created_at)}</span></p><p className="text-[12px] text-muted truncate">{m.detail}{m.staff_name ? ` · ${m.staff_name}` : ''}</p></div>
+            <p className={`font-extrabold ${m.type === 'abono' ? 'text-electricDark' : 'text-crit'}`}>{m.type === 'abono' ? '−' : '+'}{clp(m.amount)}</p>
           </div>
         ))}
-        {!mov.length && <p className="text-[13px] text-bodega-muted">Sin movimientos todavía.</p>}
+        {!mov.length && <p className="text-[13px] text-muted">Sin movimientos todavía.</p>}
       </div>
       <button className="btn-ghost w-full mt-3" onClick={onClose}>Cerrar</button>
     </Sheet>
