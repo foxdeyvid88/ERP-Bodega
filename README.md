@@ -14,14 +14,14 @@ Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: Doña Rosa (due�
 ## Conectar Supabase
 
 1. Crea un proyecto nuevo y dedicado llamado **Bodega** (región São Paulo).
-2. Ejecuta `supabase/migrations/0001_init.sql` en el editor SQL.
+2. Ejecuta en orden `supabase/migrations/0001_init.sql` y `0002_secure_backend.sql` en el editor SQL.
 3. En Authentication desactiva "Confirm email" mientras pruebas (o confirma el correo).
 4. Copia `.env.example` a `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
 5. `npm run dev`, crea tu cuenta de dueño y configura tu negocio.
 
 ## Cómo funciona
 
-- **Dueño:** correo y contraseña (Supabase Auth). **Cajeros:** PIN de 4 números guardado (con hash PBKDF2) en la tabla `staff`; no son usuarios de Supabase. El dueño inicia sesión una vez en cada equipo y los cajeros cambian de turno con su PIN.
+- **Dueño:** correo y contraseña (Supabase Auth). **Cajeros:** PIN de 4 a 6 números que verifica el servidor (bcrypt, bloqueo de 5 minutos tras 5 intentos fallidos); no son usuarios de Supabase. El dueño inicia sesión una vez en cada equipo y cada persona abre su turno con su PIN, lo que entrega un token de 16 horas.
 - **Sin internet:** todo se guarda en IndexedDB y las operaciones quedan en una cola que se envía al volver la conexión. Los ids los genera el cliente (uuid) y los inserts son idempotentes. El stock y la deuda de fiado se actualizan con triggers en la base, así que varios equipos no se pisan.
 - **Seguridad:** RLS en todas las tablas; cada empresa solo ve sus datos (`my_company_id()`).
 - **Boleta:** por ahora comprobante interno sin validez tributaria. Falta conectar un proveedor de boleta electrónica SII antes de vender a negocios reales.
@@ -30,3 +30,12 @@ Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: Doña Rosa (due�
 ## Scripts
 
 `npm run dev` · `npm run build` · `npm test` · `npm run icons`
+
+## Seguridad del backend (migración 0002)
+
+- El cliente **no escribe en ninguna tabla**: INSERT/UPDATE/DELETE están revocados. Todo pasa por funciones RPC (`create_sale`, `void_sale`, `open_shift`, `close_shift`, `add_abono`, `save_product`, `save_staff`, etc.).
+- Cada RPC recibe el token de turno y deduce del servidor quién es, su rol y a qué bodegas accede. Precios, costo, total, stock, deuda y efectivo esperado de caja se calculan en la base; el cliente solo dice qué producto y cuántos.
+- Los hashes de PIN y las sesiones viven en el esquema `private`, sin acceso desde la API. La lectura sigue protegida por RLS por empresa.
+- Las operaciones son idempotentes (ids generados en el cliente) para poder vender sin internet y reenviar sin duplicar.
+- Prueba de humo: `supabase/tests/security_smoke.sql` (se probó contra Postgres 16 local con `local_stub.sql`).
+- Límite conocido: el dispositivo usa la sesión del dueño, así que alguien con acceso técnico al equipo podría leer (no escribir) datos de la empresa. Más adelante conviene dar a cada cajero su propia identidad con permisos de lectura limitados.

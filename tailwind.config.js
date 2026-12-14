@@ -4,18 +4,20 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Nunito', 'system-ui', 'sans-serif'],
-        rounded: ['Nunito', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Sora', 'Inter', 'system-ui', 'sans-serif'],
       },
       colors: {
-        bodega: {
-          bg: '#FAF8F5', green: '#0F9D76', greenDark: '#0B7E5E', greenSoft: '#E8F7F2',
-          coral: '#FF7A59', coralSoft: '#FFF1ED', ink: '#17231F', muted: '#5D6E68', border: '#ECE8E1',
-        },
+        midnight: '#101C35', midnightLight: '#18294D',
+        electric: '#326BE6', electricDark: '#2552B8', electricSoft: '#E8EFFD',
+        cyan: '#35C6D9',
+        canvas: '#F1F4F8', line: '#E2E8F0', muted: '#5B6B84',
+        ok: '#10B981', warn: '#F59E0B', crit: '#DC2626', critSoft: '#FEECEC',
       },
+      borderRadius: { xl2: '14px' },
       boxShadow: {
-        card: '0 4px 16px rgba(15, 35, 30, 0.05)',
-        float: '0 10px 28px rgba(15, 157, 118, 0.24)',
+        card: '0 1px 2px rgba(16,28,53,.04), 0 4px 12px -2px rgba(16,28,53,.05)',
+        float: '0 10px 24px -8px rgba(50,107,230,.45)',
       },
     },
   },

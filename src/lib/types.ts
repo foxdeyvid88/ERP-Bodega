@@ -5,7 +5,7 @@ export interface Company { id: string; name: string }
 export interface Store { id: string; name: string; comuna: string; active: boolean }
 export interface Staff {
   id: string; store_id: string | null; name: string; role: Role
-  pin_hash: string; pin_salt: string; active: boolean
+  pin_hash?: string; pin_salt?: string; active: boolean // el PIN solo existe en el demo; en la nube vive en el servidor
 }
 export interface Product {
   id: string; store_id: string; name: string; unit: string; barcode: string

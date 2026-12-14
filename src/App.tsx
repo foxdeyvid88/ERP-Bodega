@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useApp, selectStaff, selectStore } from './state/store'
-import { Icon, Toaster, Sheet, toast } from './ui/kit'
+import { BrandMark, Icon, Toaster, Sheet, toast } from './ui/kit'
 import { cloudConfigured } from './lib/supabase'
 import { AuthScreen, Onboarding, PinScreen, StoreSetup } from './pages/Auth'
 import Vender from './pages/Vender'
@@ -30,7 +30,7 @@ export default function App() {
   }, [])
 
   let body
-  if (!ready) body = <div className="h-full flex items-center justify-center text-bodega-muted font-bold">Cargando…</div>
+  if (!ready) body = <div className="h-full flex items-center justify-center text-muted font-bold">Cargando…</div>
   else if (mode === 'none') body = <AuthScreen cloud={cloudConfigured} />
   else if (!company) body = <Onboarding />
   else if (!store || !stores.some(s => s.id === deviceStoreId)) body = <StoreSetup />
@@ -46,11 +46,11 @@ function SyncBadge() {
   const err = useApp(s => s.syncError)
   const mode = useApp(s => s.mode)
   const syncing = useApp(s => s.syncing)
-  if (mode === 'demo') return <span className="inline-flex items-center gap-1 bg-bodega-coralSoft text-bodega-coral px-2.5 py-1 rounded-full text-[11px] font-bold">Modo demo</span>
-  if (!online) return <span className="inline-flex items-center gap-1 bg-bodega-coralSoft text-bodega-coral px-2.5 py-1 rounded-full text-[11px] font-bold"><Icon name="cloudOff" className="w-4 h-4" />Sin internet{pending ? ` · ${pending} por enviar` : ''}</span>
-  if (pending || syncing) return <button onClick={() => void useApp.getState().flush()} className="inline-flex items-center gap-1 bg-bodega-coralSoft text-bodega-coral px-2.5 py-1 rounded-full text-[11px] font-bold">Enviando {pending}…</button>
-  if (err) return <button onClick={() => void useApp.getState().flush()} title={err} className="inline-flex items-center gap-1 bg-bodega-coralSoft text-bodega-coral px-2.5 py-1 rounded-full text-[11px] font-bold">Error de sync · reintentar</button>
-  return <span className="inline-flex items-center gap-1 bg-bodega-greenSoft text-bodega-greenDark px-2.5 py-1 rounded-full text-[11px] font-bold"><Icon name="cloud" className="w-4 h-4" stroke={2.2} />Todo guardado</span>
+  if (mode === 'demo') return <span className="inline-flex items-center gap-1 bg-critSoft text-crit px-2.5 py-1 rounded-full text-[11px] font-bold">Modo demo</span>
+  if (!online) return <span className="inline-flex items-center gap-1 bg-critSoft text-crit px-2.5 py-1 rounded-full text-[11px] font-bold"><Icon name="cloudOff" className="w-4 h-4" />Sin internet{pending ? ` · ${pending} por enviar` : ''}</span>
+  if (pending || syncing) return <button onClick={() => void useApp.getState().flush()} className="inline-flex items-center gap-1 bg-critSoft text-crit px-2.5 py-1 rounded-full text-[11px] font-bold">Enviando {pending}…</button>
+  if (err) return <button onClick={() => void useApp.getState().flush()} title={err} className="inline-flex items-center gap-1 bg-critSoft text-crit px-2.5 py-1 rounded-full text-[11px] font-bold">Error de sync · reintentar</button>
+  return <span className="inline-flex items-center gap-1 bg-electricSoft text-electricDark px-2.5 py-1 rounded-full text-[11px] font-bold"><Icon name="cloud" className="w-4 h-4" stroke={2.2} />Todo guardado</span>
 }
 
 function Shell() {
@@ -73,15 +73,15 @@ function Shell() {
   const cols = nav.length
 
   return (
-    <div className="h-full overflow-hidden flex flex-col md:flex-row bg-bodega-bg">
+    <div className="h-full overflow-hidden flex flex-col md:flex-row bg-canvas">
       {/* barra lateral (escritorio) */}
-      <aside className="hidden md:flex w-60 shrink-0 flex-col bg-bodega-ink text-white p-4 gap-1">
+      <aside className="hidden md:flex w-60 shrink-0 flex-col bg-midnight text-white p-4 gap-1">
         <div className="flex items-center gap-2.5 mb-4 px-1">
-          <div className="w-9 h-9 rounded-xl bg-bodega-green flex items-center justify-center font-extrabold text-lg">B</div>
-          <div className="leading-tight"><p className="font-extrabold">Bodega</p><p className="text-[11px] text-white/60">{store.name}</p></div>
+          <BrandMark className="w-9 h-9" />
+          <div className="leading-tight min-w-0"><p className="font-display font-extrabold tracking-tight">Bodega</p><p className="text-[11px] text-white/60 truncate">{store.name}</p></div>
         </div>
         {[...nav, ...(isBoss ? [{ id: 'plan' as Tab, label: 'Mi Plan', icon: 'plan' }] : [])].map(n => (
-          <button key={n.id} onClick={() => setTab(n.id)} className={`pressable flex items-center gap-3 px-3 py-3 rounded-2xl font-bold text-[14px] ${tab === n.id ? 'bg-bodega-green text-white' : 'text-white/75 hover:bg-white/10'}`}>
+          <button key={n.id} onClick={() => setTab(n.id)} className={`pressable flex items-center gap-3 px-3 py-3 rounded-xl font-semibold text-[14px] ${tab === n.id ? 'bg-electric text-white shadow-float' : 'text-white/75 hover:bg-white/10'}`}>
             <Icon name={n.icon} />{n.label}
           </button>
         ))}
@@ -96,8 +96,8 @@ function Shell() {
         {!fullScreenFlow && (
           <header className="md:hidden shrink-0 flex items-center justify-between gap-2 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2">
             <button onClick={() => setMenu(true)} className="pressable text-left min-w-0">
-              <p className="text-[13px] font-semibold text-bodega-muted flex items-center gap-1 truncate">{store.name}<Icon name="chevron" className="w-4 h-4 shrink-0" /></p>
-              <p className="text-[12px] font-bold text-bodega-ink flex items-center gap-1"><Icon name="user" className="w-3.5 h-3.5" />{staff.name}</p>
+              <p className="text-[13px] font-semibold text-muted flex items-center gap-1 truncate">{store.name}<Icon name="chevron" className="w-4 h-4 shrink-0" /></p>
+              <p className="text-[12px] font-bold text-midnight flex items-center gap-1"><Icon name="user" className="w-3.5 h-3.5" />{staff.name}</p>
             </button>
             <SyncBadge />
           </header>
@@ -108,15 +108,15 @@ function Shell() {
           {tab === 'productos' && <Productos />}
           {tab === 'fiado' && <Fiado />}
           {tab === 'caja' && <Caja />}
-          {tab === 'panel' && isBoss && <Suspense fallback={<p className="p-6 text-bodega-muted font-bold">Cargando…</p>}><Panel /></Suspense>}
+          {tab === 'panel' && isBoss && <Suspense fallback={<p className="p-6 text-muted font-bold">Cargando…</p>}><Panel /></Suspense>}
           {tab === 'plan' && isBoss && <Plan />}
         </main>
 
         {/* navegación inferior (móvil) */}
         {!fullScreenFlow && (
-          <nav className={`md:hidden shrink-0 bg-white border-t border-bodega-border px-2 pt-2 safe-b grid gap-1`} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+          <nav className={`md:hidden shrink-0 bg-white border-t border-line px-2 pt-2 safe-b grid gap-1`} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
             {nav.map(n => (
-              <button key={n.id} onClick={() => setTab(n.id)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-2xl ${tab === n.id ? 'text-bodega-green bg-bodega-greenSoft/70' : 'text-bodega-muted'}`}>
+              <button key={n.id} onClick={() => setTab(n.id)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-2xl ${tab === n.id ? 'text-electric bg-electricSoft/70' : 'text-muted'}`}>
                 <Icon name={n.icon} /><span className={`text-[12px] ${tab === n.id ? 'font-extrabold' : 'font-semibold'}`}>{n.label}</span>
               </button>
             ))}
@@ -126,13 +126,13 @@ function Shell() {
 
       <Sheet open={menu} onClose={() => setMenu(false)}>
         <h3 className="text-[20px] font-extrabold mb-1">{staff.name}</h3>
-        <p className="text-[13px] text-bodega-muted mb-4">{staff.role === 'owner' ? 'Dueño' : staff.role === 'admin' ? 'Administrador' : 'Cajero'} · {store.name}</p>
+        <p className="text-[13px] text-muted mb-4">{staff.role === 'owner' ? 'Dueño' : staff.role === 'admin' ? 'Administrador' : 'Cajero'} · {store.name}</p>
         <div className="space-y-2">
           {isBoss && stores.length > 1 && stores.filter(s => s.active).map(s => (
             <button key={s.id} onClick={() => { useApp.getState().setDeviceStore(s.id); setMenu(false); toast(`Viendo: ${s.name}`) }}
-              className={`pressable w-full min-h-[54px] px-4 rounded-2xl border-2 flex items-center justify-between text-left ${s.id === store.id ? 'border-bodega-green bg-bodega-greenSoft text-bodega-greenDark' : 'border-bodega-border'}`}>
+              className={`pressable w-full min-h-[54px] px-4 rounded-2xl border-2 flex items-center justify-between text-left ${s.id === store.id ? 'border-electric bg-electricSoft text-electricDark' : 'border-line'}`}>
               <span><span className="block font-bold text-[14px]">{s.name}</span><span className="block text-[12px] opacity-75">{s.comuna}</span></span>
-              {s.id === store.id && <span className="text-[11px] font-extrabold bg-bodega-green text-white px-2.5 py-0.5 rounded-full">Activa</span>}
+              {s.id === store.id && <span className="text-[11px] font-extrabold bg-electric text-white px-2.5 py-0.5 rounded-full">Activa</span>}
             </button>
           ))}
           {isBoss && <button className="btn-soft w-full md:hidden" onClick={() => { setTab('plan'); setMenu(false) }}><Icon name="plan" />Mi Plan y bodegas</button>}

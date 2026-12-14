@@ -29,11 +29,11 @@ export default function Productos() {
         {boss && <button className="btn-primary !min-h-[44px]" onClick={() => setEdit({ unit: 'unid.', min_stock: 5 })}><Icon name="plus" className="w-4 h-4" />Nuevo</button>}
       </div>
       <div className="relative flex items-center mb-3">
-        <span className="absolute left-3.5 text-bodega-muted"><Icon name="search" /></span>
-        <input className="w-full min-h-[48px] bg-white rounded-2xl pl-10 pr-4 text-[14px] font-medium border border-bodega-border focus:outline-none focus:border-bodega-green" placeholder="Buscar por nombre o código" value={q} onChange={e => setQ(e.target.value)} />
+        <span className="absolute left-3.5 text-muted"><Icon name="search" /></span>
+        <input className="w-full min-h-[48px] bg-white rounded-2xl pl-10 pr-4 text-[14px] font-medium border border-line focus:outline-none focus:border-electric" placeholder="Buscar por nombre o código" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       <div className="flex gap-2 mb-3">
-        {(['Todos', 'Queda poco', 'Sin stock'] as const).map(f => <button key={f} onClick={() => setFilter(f)} className={`pressable px-3.5 py-2 rounded-full text-[13px] font-bold ${filter === f ? 'bg-bodega-green text-white' : 'bg-white border border-bodega-border text-bodega-muted'}`}>{f}</button>)}
+        {(['Todos', 'Queda poco', 'Sin stock'] as const).map(f => <button key={f} onClick={() => setFilter(f)} className={`pressable px-3.5 py-2 rounded-full text-[13px] font-bold ${filter === f ? 'bg-electric text-white' : 'bg-white border border-line text-muted'}`}>{f}</button>)}
       </div>
       <div className="grid md:grid-cols-2 gap-3">
         {list.map(p => {
@@ -43,8 +43,8 @@ export default function Productos() {
               <ProductArt icon={p.icon} className="w-12 h-12 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-[15px] truncate">{p.name}</p>
-                <p className="text-[13px] font-semibold text-bodega-muted">{clp(p.price)}{boss && p.cost ? ` · costo ${clp(p.cost)}` : ''}</p>
-                <p className={`text-[13px] font-extrabold ${out ? 'text-[#C83E21]' : low ? 'text-bodega-coral' : 'text-bodega-greenDark'}`}>{out ? 'Sin stock' : `${qtyLabel(p.stock)} ${p.unit}`}{low ? ' · queda poco' : ''}</p>
+                <p className="text-[13px] font-semibold text-muted">{clp(p.price)}{boss && p.cost ? ` · costo ${clp(p.cost)}` : ''}</p>
+                <p className={`text-[13px] font-extrabold ${out ? 'text-[#DC2626]' : low ? 'text-crit' : 'text-electricDark'}`}>{out ? 'Sin stock' : `${qtyLabel(p.stock)} ${p.unit}`}{low ? ' · queda poco' : ''}</p>
               </div>
               <div className="flex flex-col gap-1.5 shrink-0">
                 <button className="btn-soft !min-h-[36px] !px-3 text-[12px]" onClick={() => setRestock(p)}><Icon name="boxplus" className="w-4 h-4" />Ingreso</button>
@@ -53,7 +53,7 @@ export default function Productos() {
             </div>
           )
         })}
-        {!list.length && <div className="bodega-card p-6 text-center text-bodega-muted font-semibold md:col-span-2">No hay productos con ese filtro.</div>}
+        {!list.length && <div className="bodega-card p-6 text-center text-muted font-semibold md:col-span-2">No hay productos con ese filtro.</div>}
       </div>
       {edit && <EditSheet init={edit} onClose={() => setEdit(null)} />}
       {restock && <RestockSheet p={restock} onClose={() => setRestock(null)} />}
@@ -111,9 +111,9 @@ function RestockSheet({ p, onClose }: { p: Product; onClose: () => void }) {
   }
   return (
     <Sheet open onClose={onClose}>
-      <p className="flex items-center gap-2 text-bodega-green text-[12px] font-extrabold uppercase tracking-wider mb-1"><Icon name="boxplus" className="w-4 h-4" />Ingreso de mercadería</p>
+      <p className="flex items-center gap-2 text-electric text-[12px] font-extrabold uppercase tracking-wider mb-1"><Icon name="boxplus" className="w-4 h-4" />Ingreso de mercadería</p>
       <h3 className="text-[20px] font-extrabold">{p.name}</h3>
-      <p className="text-[13px] text-bodega-muted mb-4">Stock actual: <strong>{qtyLabel(p.stock)} {p.unit}</strong></p>
+      <p className="text-[13px] text-muted mb-4">Stock actual: <strong>{qtyLabel(p.stock)} {p.unit}</strong></p>
       <div className="space-y-3 mb-5">
         <div className="grid grid-cols-2 gap-2.5">
           <Field label="Cantidad que llegó"><input className="inp !text-[18px] !font-extrabold" inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} /></Field>
