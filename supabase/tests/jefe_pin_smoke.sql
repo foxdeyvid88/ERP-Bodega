@@ -5,7 +5,7 @@ set role authenticated; set request.jwt.sub = '00000000-0000-0000-0000-000000000
 select public.create_company('Rosa','10000000-0000-0000-0000-000000000001','Centro','Stgo','Rosa','1234','jefe-clave') ->> 'company_id' c \gset
 select id staff_id from public.staff \gset
 select 'EXPECT ok con contraseña', public.staff_login(:'staff_id','jefe-clave') ->> 'ok';
-select 'EXPECT incorrecto: el PIN no abre modo jefe', public.staff_login(:'staff_id','jefe-clave') ->> 'error';
+select 'EXPECT incorrecto: el PIN no abre modo jefe', public.staff_login(:'staff_id','1234') ->> 'error';
 select public.staff_login(:'staff_id','jefe-clave') ->> 'token' tok \gset
 select public.save_staff(:'tok','50000000-0000-0000-0000-000000000001','Matías','cashier','10000000-0000-0000-0000-000000000001','1111');
 select 'EXPECT ERROR pin_en_uso (el PIN del jefe)'; select public.save_staff(:'tok','50000000-0000-0000-0000-000000000002','Camila','cashier','10000000-0000-0000-0000-000000000001','1234');
