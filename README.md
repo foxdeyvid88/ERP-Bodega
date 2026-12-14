@@ -9,12 +9,12 @@ npm install
 npm run dev
 ```
 
-Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: Doña Rosa (jefa) contraseña `jefe1234`, Matías (vendedor) PIN `1111`, Camila (vendedora) PIN `2222`. Los datos quedan solo en el dispositivo.
+Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: PIN de venta: Doña Rosa (jefa) `1234`, Matías (vendedor) `1111`, Camila (vendedora) `2222`; contraseña de jefe: `jefe1234`. Los datos quedan solo en el dispositivo.
 
 ## Conectar Supabase
 
 1. Crea un proyecto nuevo y dedicado llamado **Bodega** (región São Paulo).
-2. Ejecuta en orden `supabase/migrations/0001_init.sql` a `0006_clave_jefe.sql` en el editor SQL.
+2. Ejecuta en orden `supabase/migrations/0001_init.sql` a `0007_jefe_pin_venta.sql` en el editor SQL.
 3. En Authentication desactiva "Confirm email" mientras pruebas (o confirma el correo).
 4. Copia `.env.example` a `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
 5. `npm run dev`, crea tu cuenta de dueño y configura tu negocio.
@@ -28,13 +28,13 @@ Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: Doña Rosa (jefa
 - **Datos livianos:** sin fotos de productos (íconos SVG); las ventas locales se limitan a 60 días.
 
 ## SYNTECH Bodega: módulos y roles
-- **Roles:** solo *Jefe* y *Vendedor*. Nadie inicia sesión para vender: cada persona usa su PIN de venta (único por empresa: el PIN solo identifica a quien lo escribe). El jefe entra al modo jefe con contraseña, no con PIN. El equipo se comparte. Cada venta, merma o movimiento queda a nombre de quien lo hizo.
+- **Roles:** solo *Jefe* y *Vendedor*. Nadie inicia sesión para vender: cada persona usa su PIN de venta (único por empresa: el PIN solo identifica a quien lo escribe). Todos, jefe incluido, venden con su PIN; el jefe usa su contraseña solo para entrar al modo administrador. El equipo se comparte. Cada venta, merma o movimiento queda a nombre de quien lo hizo.
 - **Operación:** Resumen (jefe), Punto de venta (F2 buscar, F8 cobrar, monto libre, ventas en espera, descuentos, pago mixto), Caja y turnos.
 - **Inventario:** Productos y stock (SKU, lotes y vencimiento, etiquetas), Traspasos (kardex, mermas y ajustes con motivo, traspasos entre bodegas con guía interna), Compras y proveedores (órdenes, recepción parcial o total, reposición sugerida, cuentas por pagar).
 - **Comercial:** Clientes y fiados (cupo, antigüedad de deuda), Análisis y reportes (rentabilidad, estancados, CSV/PDF).
 - **Administración:** Mis bodegas y Equipo y roles.
 - Las guías de despacho y boletas son documentos internos, sin validez tributaria (SII pendiente).
-- Pruebas SQL de las migraciones: `supabase/tests/pos_smoke.sql`, `inventario_smoke.sql`, `pin_smoke.sql` y `clave_smoke.sql`.
+- Pruebas SQL de las migraciones: `supabase/tests/pos_smoke.sql`, `inventario_smoke.sql`, `pin_smoke.sql` y `jefe_pin_smoke.sql`.
 
 ## Scripts
 

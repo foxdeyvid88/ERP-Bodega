@@ -86,7 +86,7 @@ interface AppState extends Data {
   signUp(email: string, password: string): Promise<string | null>
   signOut(): Promise<void>
   startDemo(): Promise<void>
-  createCompany(a: { company: string; store: string; comuna: string; ownerName: string; pin: string }): Promise<string | null>
+  createCompany(a: { company: string; store: string; comuna: string; ownerName: string; pin: string; password: string }): Promise<string | null>
 
   // sync
   pull(): Promise<void>
@@ -146,7 +146,7 @@ interface AppState extends Data {
 
   // administración
   addStore(name: string, comuna: string): Promise<string | null>
-  saveStaff(a: { id?: string; name: string; role: Role; store_id: string | null; pin?: string }): Promise<string | null>
+  saveStaff(a: { id?: string; name: string; role: Role; store_id: string | null; pin?: string; password?: string }): Promise<string | null>
   deactivateStaff(id: string): Promise<string | null>
 }
 
@@ -246,9 +246,9 @@ export const useApp = create<AppState>((set, get) => {
       localStorage.setItem('bodega:mode', 'demo')
       set({ ...d, mode: 'demo', outbox: [], deviceStoreId: null, staffId: null, cart: [], screen: 'vender' })
     },
-    async createCompany({ company, store, comuna, ownerName, pin }) {
+    async createCompany({ company, store, comuna, ownerName, pin, password }) {
       if (!supabase) return 'Supabase aún no está configurado.'
-      const { error } = await supabase.rpc('create_company', { p_company: company, p_store_id: uid(), p_store: store, p_comuna: comuna, p_owner_name: ownerName, p_owner_pin: pin })
+      const { error } = await supabase.rpc('create_company', { p_company: company, p_store_id: uid(), p_store: store, p_comuna: comuna, p_owner_name: ownerName, p_owner_pin: pin, p_owner_password: password })
       if (error) return friendlyError(error.message)
       await get().pull()
       const st = get().stores[0]
@@ -342,7 +342,7 @@ export const useApp = create<AppState>((set, get) => {
     async loginPin(pin) {
       const storeId = get().deviceStoreId
       if (get().mode === 'demo') {
-        const cands = get().staff.filter(x => x.active && x.role === 'cashier' && (x.store_id === null || x.store_id === storeId))
+        const cands = get().staff.filter(x => x.active && (x.store_id === null || x.store_id === storeId))
         for (const c of cands) {
           if (await verifyPin(pin, c.pin_hash ?? '', c.pin_salt ?? '')) { set({ staffId: c.id }); return null }
         }
@@ -362,7 +362,7 @@ export const useApp = create<AppState>((set, get) => {
       const s = get().staff.find(x => x.id === id && x.active && isBossRole(x.role))
       if (!s) return 'Usuario no encontrado.'
       if (get().mode === 'demo') {
-        if (!(await verifyPin(password, s.pin_hash ?? '', s.pin_salt ?? ''))) return 'Contraseña incorrecta.'
+        if (!(await verifyPin(password, s.pass_hash ?? '', s.pass_salt ?? ''))) return 'Contraseña incorrecta.'
         set({ staffId: id })
         return null
       }
@@ -726,17 +726,19 @@ export const useApp = create<AppState>((set, get) => {
       set(s => ({ stores: [...s.stores, { id, name, comuna, active: true }] }))
       return null
     },
-    async saveStaff({ id, name, role, store_id, pin }) {
+    async saveStaff({ id, name, role, store_id, pin, password }) {
       const existing = id ? get().staff.find(s => s.id === id) : undefined
       if (get().mode === 'cloud') {
-        return callNow('save_staff', { p_id: existing?.id ?? uid(), p_name: name, p_role: existing?.role ?? role, p_store_id: store_id, p_pin: pin ?? null })
+        return callNow('save_staff', { p_id: existing?.id ?? uid(), p_name: name, p_role: existing?.role ?? role, p_store_id: store_id, p_pin: pin ?? null, p_password: password ?? null })
       }
       let hash = existing?.pin_hash ?? '', salt = existing?.pin_salt ?? ''
       if (pin) {
-        if (role === 'cashier') for (const o of get().staff) if (o.active && o.role === 'cashier' && o.id !== existing?.id && await verifyPin(pin, o.pin_hash ?? '', o.pin_salt ?? '')) return 'Ese PIN ya lo usa otra persona. Elige otro.'
+        for (const o of get().staff) if (o.active && o.id !== existing?.id && await verifyPin(pin, o.pin_hash ?? '', o.pin_salt ?? '')) return 'Ese PIN ya lo usa otra persona. Elige otro.'
         salt = newSalt(); hash = await hashPin(pin, salt)
       }
-      const next: Staff = { id: existing?.id ?? uid(), name, role, store_id, pin_hash: hash, pin_salt: salt, active: existing?.active ?? true }
+      let phash = existing?.pass_hash, psalt = existing?.pass_salt
+      if (password) { psalt = newSalt(); phash = await hashPin(password, psalt) }
+      const next: Staff = { id: existing?.id ?? uid(), name, role, store_id, pin_hash: hash, pin_salt: salt, pass_hash: phash, pass_salt: psalt, active: existing?.active ?? true }
       set(s => ({ staff: existing ? s.staff.map(x => x.id === next.id ? next : x) : [...s.staff, next] }))
       return null
     },

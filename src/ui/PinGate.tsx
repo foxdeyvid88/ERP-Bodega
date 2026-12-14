@@ -14,6 +14,8 @@ let open: ((r: Req) => void) | null = null
  */
 export function withPin(fn: () => void | Promise<void>, opts: { always?: boolean; title?: string } = {}) {
   const run = async (restore?: { staffId: string | null; token: string | null; tokenExp: string | null }) => {
+    // Si quien pone su PIN es el jefe que ya está en modo administrador, conserva su sesión (con permisos de jefe).
+    if (restore && restore.staffId && useApp.getState().staffId === restore.staffId) useApp.setState(restore)
     try { await fn() } finally { if (restore) useApp.setState(restore) }
   }
   const st = useApp.getState()
@@ -63,12 +65,11 @@ export function PinGateHost() {
           <p className={`text-[13px] font-semibold mb-3 ${err ? 'text-crit' : 'text-muted'}`}>{err ?? `${store?.name ?? ''} · tu PIN te identifica, queda a tu nombre`}</p>
           <div className="flex justify-center gap-3 mb-4">{[0, 1, 2, 3].map(i => <span key={i} className={`w-4 h-4 rounded-full ${i < pin.length ? 'bg-electric' : 'bg-[#CBD5E1]'}`} />)}</div>
           <PinPad value={pin} onChange={onPin} />
-          <button className="w-full mt-3 text-[13px] font-bold text-electricDark" onClick={() => { setBoss(true); setErr(null) }}>Soy jefe: entrar con contraseña</button>
         </>
       ) : (
         <>
-          <h3 className="text-[20px] font-extrabold">Contraseña del jefe</h3>
-          <p className={`text-[13px] font-semibold mb-3 ${err ? 'text-crit' : 'text-muted'}`}>{err ?? 'Solo el jefe tiene contraseña. Los vendedores usan PIN.'}</p>
+          <h3 className="text-[20px] font-extrabold">Modo administrador</h3>
+          <p className={`text-[13px] font-semibold mb-3 ${err ? 'text-crit' : 'text-muted'}`}>{err ?? 'Escribe tu contraseña de jefe. Para vender basta tu PIN.'}</p>
           {bosses.length > 1 && (
             <div className="flex gap-2 flex-wrap mb-3">{bosses.map(b => <button key={b.id} onClick={() => setPick(b.id)} className={`pressable px-3.5 py-2 rounded-full text-[13px] font-bold ${bossId === b.id ? 'bg-electric text-white' : 'bg-canvas text-muted'}`}>{b.name}</button>)}</div>
           )}
@@ -77,7 +78,6 @@ export function PinGateHost() {
             <input className="inp mb-3" type="password" autoComplete="current-password" autoFocus placeholder="Contraseña" value={pw} onChange={e => { setErr(null); setPw(e.target.value) }} />
             <button className="btn-primary w-full" disabled={busy || !bossId || !pw}>{busy ? 'Verificando…' : 'Entrar'}</button>
           </form>
-          {!req.onlyBoss && <button className="w-full mt-3 text-[13px] font-bold text-electricDark" onClick={() => { setBoss(false); setErr(null) }}>Soy vendedor: usar PIN</button>}
         </>
       )}
       <button className="btn-ghost w-full mt-3" onClick={() => close(false)}>Cancelar</button>

@@ -14,12 +14,12 @@ export async function buildDemo(): Promise<Data> {
   const company = { id: uid(), name: 'Almacén Doña Rosa' }
   const centro = { id: uid(), name: 'Almacén Doña Rosa · Centro', comuna: 'Santiago Centro', active: true }
   const norte = { id: uid(), name: 'Bodega Plaza Norte', comuna: 'Huechuraba', active: true }
-  const mk = async (name: string, role: 'owner' | 'cashier', pin: string, store_id: string | null) => {
-    const salt = newSalt()
-    return { id: uid(), store_id, name, role, pin_hash: await hashPin(pin, salt), pin_salt: salt, active: true } as const
+  const mk = async (name: string, role: 'owner' | 'cashier', pin: string, store_id: string | null, password?: string) => {
+    const salt = newSalt(), psalt = newSalt()
+    return { id: uid(), store_id, name, role, pin_hash: await hashPin(pin, salt), pin_salt: salt, ...(password ? { pass_hash: await hashPin(password, psalt), pass_salt: psalt } : {}), active: true } as const
   }
   const staff = [
-    await mk('Doña Rosa', 'owner', 'jefe1234', null),
+    await mk('Doña Rosa', 'owner', '1234', null, 'jefe1234'),
     await mk('Matías', 'cashier', '1111', centro.id),
     await mk('Camila', 'cashier', '2222', norte.id),
   ]

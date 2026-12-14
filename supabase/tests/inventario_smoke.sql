@@ -2,9 +2,9 @@
 \set ON_ERROR_STOP off
 insert into auth.users values ('00000000-0000-0000-0000-0000000000d1');
 set role authenticated; set request.jwt.sub = '00000000-0000-0000-0000-0000000000d1';
-select public.create_company('Rosa','10000000-0000-0000-0000-000000000001','Centro','Stgo','Rosa','1234') ->> 'company_id' c \gset
+select public.create_company('Rosa','10000000-0000-0000-0000-000000000001','Centro','Stgo','Rosa','1234','jefe-clave') ->> 'company_id' c \gset
 select id staff_id from public.staff \gset
-select public.staff_login(:'staff_id','1234') ->> 'token' tok \gset
+select public.staff_login(:'staff_id','jefe-clave') ->> 'token' tok \gset
 select public.add_store(:'tok','10000000-0000-0000-0000-000000000002','Norte','Huechuraba');
 select public.save_product(:'tok','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Leche','unid.','',1000,700,5,'leche',true,10,'LEC-001');
 select public.open_shift(:'tok','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',0);
