@@ -14,7 +14,7 @@ Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: Doña Rosa (jefa
 ## Conectar Supabase
 
 1. Crea un proyecto nuevo y dedicado llamado **Bodega** (región São Paulo).
-2. Ejecuta en orden `supabase/migrations/0001_init.sql` y `0002_secure_backend.sql` en el editor SQL.
+2. Ejecuta en orden `supabase/migrations/0001_init.sql` a `0006_clave_jefe.sql` en el editor SQL.
 3. En Authentication desactiva "Confirm email" mientras pruebas (o confirma el correo).
 4. Copia `.env.example` a `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
 5. `npm run dev`, crea tu cuenta de dueño y configura tu negocio.
