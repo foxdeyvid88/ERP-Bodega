@@ -341,7 +341,7 @@ export const useApp = create<AppState>((set, get) => {
       if (get().mode === 'demo') {
         const ok = await verifyPin(pin, s.pin_hash ?? '', s.pin_salt ?? '')
         if (!ok) return 'PIN incorrecto, intenta de nuevo.'
-        set({ staffId: id, cart: [], screen: 'vender', deviceStoreId: s.store_id ?? get().deviceStoreId ?? get().stores[0]?.id ?? null })
+        set({ staffId: id })
         return null
       }
       // Nube: el PIN lo verifica el servidor (con bloqueo por intentos). Se necesita internet para iniciar turno.
@@ -350,13 +350,13 @@ export const useApp = create<AppState>((set, get) => {
       if (error) return friendlyError(error.message)
       const r = data as { ok: boolean; error?: string; left?: number; token?: string; store_id?: string | null; expires_at?: string }
       if (!r.ok) return r.error === 'bloqueado' ? 'Demasiados intentos. Espera 5 minutos o pide ayuda al dueño.' : `PIN incorrecto${r.left ? ` (te quedan ${r.left} intentos)` : ''}.`
-      set({ staffId: id, token: r.token!, tokenExp: r.expires_at ?? null, cart: [], screen: 'vender', deviceStoreId: r.store_id ?? get().deviceStoreId })
+      set({ staffId: id, token: r.token!, tokenExp: r.expires_at ?? null })
       return null
     },
     logoutStaff() {
       const { mode, token } = get()
       if (mode === 'cloud' && token && supabase && navigator.onLine) void supabase.rpc('staff_logout', { p_token: token })
-      set({ staffId: null, token: null, tokenExp: null, cart: [], screen: 'vender' })
+      set({ staffId: null, token: null, tokenExp: null })
     },
 
     /* ───────── carrito ───────── */
@@ -742,12 +742,14 @@ useApp.subscribe(s => {
     snap.salePayments = s.salePayments.filter(p => keepIds.has(p.sale_id))
     snap.stockMovs = s.stockMovs.filter(m => new Date(m.created_at).getTime() >= cutoff)
     snap.deviceStoreId = s.deviceStoreId
-    if (s.mode === 'cloud') { snap.staffId = s.staffId; snap.token = s.token; snap.tokenExp = s.tokenExp }
     snap.mode = s.mode
     void idbSet(storageKey(s.mode, s.userId), snap)
   }, 250)
 })
 
 // Selectores prácticos
-export const selectStaff = (s: AppState) => s.staff.find(x => x.id === s.staffId) ?? null
+/** Quien no se ha identificado con PIN en este equipo: ve solo lo de un vendedor. */
+export const GUEST: Staff = { id: '', store_id: null, name: 'Equipo', role: 'cashier', active: true }
+/** El «modo jefe» es una sesión de jefe con PIN; si no hay, el equipo queda en modo venta. */
+export const selectStaff = (s: AppState): Staff => s.staff.find(x => x.id === s.staffId) ?? GUEST
 export const selectStore = (s: AppState) => s.stores.find(x => x.id === s.deviceStoreId) ?? null

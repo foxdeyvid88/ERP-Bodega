@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, selectStore, selectStaff } from '../state/store'
+import { withPin } from '../ui/PinGate'
 import { Icon, Sheet, Field, toast } from '../ui/kit'
 import { clp, folio, qtyLabel } from '../lib/format'
 import { checkPayments, discountAmount, maxDiscount, priceLines, subtotalOf, type Pay } from '../lib/pos'
@@ -41,7 +42,7 @@ function Catalogo() {
     const c = code.trim().toLowerCase()
     const p = products.find(x => (x.barcode && x.barcode === c) || (x.sku && x.sku.toLowerCase() === c))
     if (!p) return false
-    act.addToCart(p.id); toast(`${p.name} +1`); return true
+    useApp.getState().addToCart(p.id); toast(`${p.name} +1`); return true
   }
   const goCobrar = () => (cart.length ? act.setScreen('cobrar') : toast('Agrega al menos un producto', 'coral'))
 
@@ -58,14 +59,14 @@ function Catalogo() {
     <div className="md:flex md:h-full min-h-full">
       <div className="flex-1 min-w-0 px-5 pt-2 pb-40 md:pb-6 md:overflow-y-auto no-scrollbar">
         <div className="flex items-start justify-between gap-3 mb-3">
-          <div><h1 className="text-[26px] leading-tight font-extrabold">Punto de venta</h1><p className="text-[13px] text-muted font-medium">Vende {staff.name.split(' ').slice(-1)[0]}</p></div>
+          <div><h1 className="text-[26px] leading-tight font-extrabold">Punto de venta</h1><p className="text-[13px] text-muted font-medium">Cada venta se confirma con tu PIN</p></div>
           <div className="hidden md:flex items-center gap-1.5 text-[11px] font-semibold text-muted"><kbd className="px-1.5 py-0.5 rounded bg-white border border-line">F2</kbd>buscar<kbd className="ml-2 px-1.5 py-0.5 rounded bg-white border border-line">F8</kbd>cobrar</div>
         </div>
         {!shiftOpen && <div className="mb-3 rounded-xl bg-critSoft text-crit px-4 py-3 text-[13px] font-semibold">Falta abrir la caja para poder cobrar. Ve a Caja y turnos.</div>}
         <div className="relative flex items-center mb-3">
           <span className="absolute left-4 text-muted"><Icon name="search" /></span>
-          <input ref={search} value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre, SKU o código (F2)"
-            onKeyDown={e => { if (e.key === 'Enter' && q.trim()) { if (addByCode(q) || filtered.length === 1) { if (!addByCode(q) && filtered[0]) { act.addToCart(filtered[0].id); toast(`${filtered[0].name} +1`) } setQ('') } } }}
+          <input ref={search} value={q} inputMode="search" onChange={e => { const v = e.target.value; /* un código de barras completo se agrega solo; escanear de nuevo suma 1 */ if (/^\d{6,}$/.test(v.trim()) && addByCode(v)) setQ(''); else setQ(v) }} placeholder="Buscar o escanear código de barras (F2)"
+            onKeyDown={e => { if (e.key === 'Enter' && q.trim()) { if (addByCode(q)) setQ(''); else if (filtered.length === 1) { useApp.getState().addToCart(filtered[0].id); toast(`${filtered[0].name} +1`); setQ('') } } }}
             className="w-full min-h-[52px] bg-white rounded-xl pl-11 pr-14 text-[15px] font-medium border border-line focus:outline-none focus:border-electric focus:ring-2 focus:ring-electric/20" />
           <button onClick={() => setScan(true)} aria-label="Escanear código de barras" className="pressable absolute right-2 w-10 h-10 rounded-lg bg-electricSoft text-electric flex items-center justify-center"><Icon name="camera" /></button>
         </div>
@@ -186,13 +187,9 @@ function ProductCard({ p, qty }: { p: Product; qty: number }) {
   const low = p.stock > 0 && p.stock <= p.min_stock, out = p.stock <= 0
   return (
     <article className={`bodega-card p-3.5 flex flex-col justify-between relative ${qty ? '!border-electric ring-1 ring-electric/30' : ''}`}>
-      <div className="flex items-center justify-between gap-1 mb-2">
-        <span className="font-mono text-[11px] font-semibold text-muted truncate">{p.sku || '—'}</span>
-        {out ? <span className="text-[10px] font-bold text-crit bg-critSoft px-1.5 py-0.5 rounded">Sin stock</span>
-          : low ? <span className="text-[10px] font-bold text-warn bg-amber-50 px-1.5 py-0.5 rounded">Queda poco</span>
-          : <span className="text-[11px] font-semibold text-muted">{qtyLabel(p.stock)} {p.unit}</span>}
-      </div>
+      <p className="font-mono text-[11px] font-semibold text-muted truncate mb-1">{p.barcode || 'Sin código'}</p>
       <h2 className="text-[14px] min-h-[38px] font-bold leading-snug">{p.name}</h2>
+      <p className={`text-[12px] font-bold mt-1 ${out ? 'text-crit' : low ? 'text-warn' : 'text-muted'}`}>{out ? 'Sin stock' : `Stock: ${qtyLabel(p.stock)} ${p.unit}${low ? ' · queda poco' : ''}`}</p>
       <p className="text-[22px] leading-none font-extrabold font-display mt-2">{clp(p.price)}<span className="text-[11px] font-semibold text-muted ml-1">{p.unit === 'kg' ? '/ kg' : ''}</span></p>
       <div className="mt-3">
         {qty === 0 ? (
@@ -302,8 +299,10 @@ function Cobrar() {
   const confirm = () => {
     const err = checkPayments(pays, total, cashRow ? recvNum : null, Boolean(custId))
     if (err) return toast(err, 'coral')
-    const r = act.confirmSale({ payments: pays, cashReceived: cashRow ? recvNum : null, customerId: custId })
-    if ('error' in r) toast(r.error, 'coral')
+    withPin(() => {
+      const r = useApp.getState().confirmSale({ payments: pays, cashReceived: cashRow ? recvNum : null, customerId: custId })
+      if ('error' in r) toast(r.error, 'coral')
+    }, { always: true, title: pays.some(p => p.method === 'fiado') ? 'PIN para fiar' : 'PIN para cobrar' })
   }
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'F8') { e.preventDefault(); confirm() } }
@@ -311,7 +310,7 @@ function Cobrar() {
   })
   const createClient = () => {
     if (!nc.name.trim()) return toast('Escribe el nombre del cliente', 'coral')
-    setCustId(act.saveCustomer({ name: nc.name.trim(), phone: nc.phone.trim() })); setNewOpen(false); setNc({ name: '', phone: '' })
+    withPin(() => { setCustId(useApp.getState().saveCustomer({ name: nc.name.trim(), phone: nc.phone.trim() })); setNewOpen(false); setNc({ name: '', phone: '' }) })
   }
 
   return (
@@ -476,7 +475,7 @@ function Lista() {
         <button onClick={() => act.setScreen('vender')} className="btn-primary w-full !min-h-[56px]">Nueva venta</button>
         <div className="grid grid-cols-2 gap-2.5">
           <button onClick={() => setRec(true)} className="btn bg-white border-2 border-line !min-h-[52px] font-bold"><Icon name="receipt" />Comprobante</button>
-          <button onClick={() => { if (confirm('¿Deshacer esta venta? Se devuelve el stock.')) { act.voidSale(sale.id); toast('Venta deshecha', 'coral') } }} className="btn bg-white border-2 border-line !min-h-[52px] font-bold">Deshacer</button>
+          <button onClick={() => { if (confirm('¿Deshacer esta venta? Se devuelve el stock.')) { withPin(() => { useApp.getState().voidSale(sale.id); toast('Venta deshecha', 'coral') }, { always: true, title: 'PIN para deshacer la venta' }) } }} className="btn bg-white border-2 border-line !min-h-[52px] font-bold">Deshacer</button>
         </div>
       </div>
       <Sheet open={rec} onClose={() => setRec(false)}>

@@ -3,6 +3,7 @@ import { useApp, selectStaff, selectStore } from '../state/store'
 import { Field, Icon, Sheet, SyntechLogo, toast } from '../ui/kit'
 import { clp, qtyLabel, relTime } from '../lib/format'
 import { buildKardex } from '../lib/kardex'
+import { withPin } from '../ui/PinGate'
 import { REASON_LABEL, type Transfer } from '../lib/types'
 
 type Tab = 'movimientos' | 'mermas' | 'traspasos'
@@ -72,9 +73,12 @@ function Mermas({ boss }: { boss: boolean }) {
     const q = parseFloat(qty.replace(',', '.'))
     if (!p) return toast('Elige un producto', 'coral')
     if (!q || q <= 0) return toast('Indica la cantidad', 'coral')
-    const err = useApp.getState().adjustStock(p.id, (reason === 'merma' ? -1 : dir) * q, reason, note)
-    if (err) return toast(err, 'coral')
-    toast(reason === 'merma' ? 'Merma registrada' : 'Ajuste registrado'); setQty(''); setNote('')
+    if (!note.trim()) return toast('Escribe el motivo: es obligatorio.', 'coral')
+    withPin(() => {
+      const err = useApp.getState().adjustStock(p.id, (reason === 'merma' ? -1 : dir) * q, reason, note)
+      if (err) return toast(err, 'coral')
+      toast(reason === 'merma' ? 'Merma registrada' : 'Ajuste registrado'); setQty(''); setNote('')
+    }, { always: true })
   }
   return (
     <div className="bodega-card p-4 space-y-3">

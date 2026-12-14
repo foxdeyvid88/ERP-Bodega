@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp, selectStaff, selectStore } from '../state/store'
+import { withPin } from '../ui/PinGate'
 import { debtAging } from '../lib/aging'
 import { Field, Icon, Sheet, toast } from '../ui/kit'
 import { clp, relTime } from '../lib/format'
@@ -50,7 +51,7 @@ function NewClient({ onClose }: { onClose: () => void }) {
     <Sheet open onClose={onClose}>
       <h3 className="text-[20px] font-extrabold mb-3">Cliente nuevo</h3>
       <div className="space-y-3 mb-4"><Field label="Nombre"><input className="inp" value={n} onChange={e => setN(e.target.value)} /></Field><Field label="Teléfono"><input className="inp" inputMode="tel" placeholder="+56 9 …" value={p} onChange={e => setP(e.target.value)} /></Field>{boss && <Field label="Cupo máximo de crédito (vacío = sin tope)"><input className="inp" inputMode="numeric" value={lim} onChange={e => setLim(e.target.value.replace(/\D/g, ''))} /></Field>}</div>
-      <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={() => { if (!n.trim()) return toast('Escribe el nombre', 'coral'); useApp.getState().saveCustomer({ name: n.trim(), phone: p.trim(), credit_limit: lim ? parseInt(lim, 10) : null }); onClose() }}>Guardar</button></div>
+      <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={() => { if (!n.trim()) return toast('Escribe el nombre', 'coral'); withPin(() => { useApp.getState().saveCustomer({ name: n.trim(), phone: p.trim(), credit_limit: lim ? parseInt(lim, 10) : null }); onClose() }) }}>Guardar</button></div>
     </Sheet>
   )
 }
@@ -70,7 +71,7 @@ function Detail({ c, onClose }: { c: Customer; onClose: () => void }) {
   const whatsapp = () => {
     const phone = c.phone.replace(/\D/g, '')
     const msg = `Hola ${c.name.split(' ')[0]}, te escribimos del almacén. Tu saldo pendiente de fiado es ${clp(c.debt)}. ¡Gracias por tu preferencia!`
-    act.markNotice(c.id)
+    withPin(() => act.markNotice(c.id))
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank')
   }
   return (
@@ -103,14 +104,14 @@ function Detail({ c, onClose }: { c: Customer; onClose: () => void }) {
         <div className="bodega-card p-3.5 space-y-3 mb-3">
           <Field label="Monto del abono"><input className="inp !text-[18px] !font-extrabold" inputMode="numeric" autoFocus value={amt} onChange={e => setAmt(e.target.value.replace(/\D/g, ''))} /></Field>
           <div className="grid grid-cols-3 gap-1.5">{['efectivo', 'transferencia', 'tarjeta'].map(m => <button key={m} onClick={() => setMethod(m)} className={`pressable py-2 rounded-xl text-[12px] font-extrabold capitalize ${method === m ? 'bg-electric text-white' : 'bg-canvas'}`}>{m}</button>)}</div>
-          <button className="btn-primary w-full" onClick={() => { if (!n) return toast('Ingresa un monto', 'coral'); act.addAbono(c.id, n, method); toast(`Abono de ${clp(Math.min(n, c.debt))} registrado`); setMode('hist'); setAmt('') }}>Registrar abono</button>
+          <button className="btn-primary w-full" onClick={() => { if (!n) return toast('Ingresa un monto', 'coral'); withPin(() => { act.addAbono(c.id, n, method); toast(`Abono de ${clp(Math.min(n, c.debt))} registrado`); setMode('hist'); setAmt('') }, { always: true, title: 'PIN para registrar el abono' }) }}>Registrar abono</button>
         </div>
       )}
       {mode === 'fiado' && (
         <div className="bodega-card p-3.5 space-y-3 mb-3">
           <Field label="Monto"><input className="inp !text-[18px] !font-extrabold" inputMode="numeric" value={amt} onChange={e => setAmt(e.target.value.replace(/\D/g, ''))} /></Field>
           <Field label="Detalle"><input className="inp" value={detail} onChange={e => setDetail(e.target.value)} placeholder="Ej: abarrotes de la semana" /></Field>
-          <button className="btn-primary w-full" onClick={() => { if (!n) return toast('Ingresa un monto', 'coral'); if (c.credit_limit != null && c.debt + n > c.credit_limit) return toast(`Supera el cupo de ${clp(c.credit_limit)}`, 'coral'); act.addFiado(c.id, n, detail.trim() || 'Fiado manual'); toast('Fiado anotado'); setMode('hist'); setAmt(''); setDetail('') }}>Anotar fiado</button>
+          <button className="btn-primary w-full" onClick={() => { if (!n) return toast('Ingresa un monto', 'coral'); if (c.credit_limit != null && c.debt + n > c.credit_limit) return toast(`Supera el cupo de ${clp(c.credit_limit)}`, 'coral'); withPin(() => { act.addFiado(c.id, n, detail.trim() || 'Fiado manual'); toast('Fiado anotado'); setMode('hist'); setAmt(''); setDetail('') }, { always: true, title: 'PIN para fiar' }) }}>Anotar fiado</button>
         </div>
       )}
       <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted mb-2 flex items-center gap-1.5"><Icon name="history" className="w-4 h-4" />Historial</p>
