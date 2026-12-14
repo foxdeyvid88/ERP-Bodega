@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft, ArrowLeftRight, ArrowRight, ChevronUp, Banknote, BookUser, ChartLine, Check, ChevronDown, CloudCheck, CloudOff, Coffee, CreditCard, Croissant,
   CupSoda, Delete, Droplet, Egg, Ellipsis, History, Lock, LogOut, MessageCircle, Milk, Package, PackagePlus, Pencil, Plus, Receipt,
@@ -47,12 +47,39 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
 
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => (<div><label className="lbl">{label}</label>{children}</div>)
 
+const numpadStack: number[] = []
+let numpadSeq = 0
+/**
+ * Teclado numérico del PC: dígitos (también del numpad), Backspace = borrar y Delete/Escape = limpiar.
+ * No se mete si el foco está en un campo de texto. Si hay varios teclados en pantalla (p. ej. el PIN sobre el cobro), manda el último abierto.
+ */
+export function useNumpad(onKey: (k: string) => void, enabled = true) {
+  const ref = useRef(onKey); ref.current = onKey
+  useEffect(() => {
+    if (!enabled) return
+    const id = ++numpadSeq; numpadStack.push(id)
+    const h = (e: KeyboardEvent) => {
+      if (numpadStack[numpadStack.length - 1] !== id || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      if (/^[0-9]$/.test(e.key)) ref.current(e.key)
+      else if (e.key === 'Backspace') ref.current('del')
+      else if (e.key === 'Delete' || e.key === 'Escape') ref.current('C')
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', h)
+    return () => { window.removeEventListener('keydown', h); const i = numpadStack.indexOf(id); if (i >= 0) numpadStack.splice(i, 1) }
+  }, [enabled])
+}
+
 export function PinPad({ value, onChange, max = 4 }: { value: string; onChange: (v: string) => void; max?: number }) {
   const press = (k: string) => {
     if (k === 'del') return onChange(value.slice(0, -1))
     if (k === 'C') return onChange('')
     if (value.length < max) onChange(value + k)
   }
+  useNumpad(press)
   return (
     <div className="grid grid-cols-3 gap-2">
       {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'del'].map(k => (
