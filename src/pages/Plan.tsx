@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../state/store'
 import { Field, Icon, Sheet, toast } from '../ui/kit'
 import { clp } from '../lib/format'
+import { ContactoSheet } from '../ui/Contacto'
 import { PLAN_PRICE_PER_STORE, ROLE_LABEL, type Staff } from '../lib/types'
 
 export default function Plan({ section }: { section: 'bodegas' | 'equipo' }) {
@@ -27,12 +28,13 @@ export default function Plan({ section }: { section: 'bodegas' | 'equipo' }) {
         {stores.map(s => <div key={s.id} className="bodega-card p-3.5 flex justify-between items-center"><div><p className="font-bold text-[15px]">{s.name}</p><p className="text-[12px] text-muted">{s.comuna || 'Sin comuna'}</p></div><b className="text-[13px] text-electricDark">{clp(PLAN_PRICE_PER_STORE)}/mes</b></div>)}
         <div className="flex justify-between px-1 pt-1 text-[14px] font-extrabold"><span>Total mensual</span><span>{clp(stores.length * PLAN_PRICE_PER_STORE)}</span></div>
       </div>
-      <button className="btn-primary w-full mb-6" onClick={() => setAddStore(true)}><Icon name="plus" className="w-4 h-4" />Agregar bodega ({clp(PLAN_PRICE_PER_STORE)}/mes)</button>
+      <button className="btn-primary w-full mb-1" onClick={() => setAddStore(true)}><Icon name="plus" className="w-4 h-4" />Pedir una bodega nueva</button>
+      <p className="text-[12px] text-muted mb-6 text-center">Las bodegas nuevas las abre SYNTECH ({clp(PLAN_PRICE_PER_STORE)}/mes cada una). Envíanos la solicitud y te contactamos.</p>
       <div className="bodega-card p-4 text-[13px] text-muted space-y-1.5">
         <p><b className="text-midnight">Boletas:</b> por ahora cada venta genera un comprobante interno sin validez tributaria. La boleta electrónica del SII se conectará con un proveedor antes de vender a negocios reales.</p>
         <p><b className="text-midnight">Cuenta:</b> {mode === 'demo' ? 'Modo demo (datos solo en este dispositivo)' : email}</p>
       </div>
-      {addStore && <StoreSheet onClose={() => setAddStore(false)} />}
+      {addStore && <ContactoSheet tipo="bodega_nueva" negocio={company?.name ?? ''} correo={email ?? ''} onClose={() => setAddStore(false)} />}
     </div>
   )
 
@@ -54,18 +56,6 @@ export default function Plan({ section }: { section: 'bodegas' | 'equipo' }) {
       </div>
       {editStaff && <StaffSheet init={editStaff} onClose={() => setEditStaff(null)} />}
     </div>
-  )
-}
-
-function StoreSheet({ onClose }: { onClose: () => void }) {
-  const [n, setN] = useState(''); const [c, setC] = useState('')
-  return (
-    <Sheet open onClose={onClose}>
-      <h3 className="text-[20px] font-extrabold mb-1">Agregar bodega</h3>
-      <p className="text-[13px] text-muted mb-3">Se suma {clp(PLAN_PRICE_PER_STORE)} al mes a tu plan.</p>
-      <div className="space-y-3 mb-4"><Field label="Nombre"><input className="inp" value={n} onChange={e => setN(e.target.value)} /></Field><Field label="Comuna"><input className="inp" value={c} onChange={e => setC(e.target.value)} /></Field></div>
-      <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={async () => { if (!n.trim()) return toast('Escribe el nombre', 'coral'); const err = await useApp.getState().addStore(n.trim(), c.trim()); if (err) return toast(err, 'coral'); toast('Bodega agregada'); onClose() }}>Agregar</button></div>
-    </Sheet>
   )
 }
 

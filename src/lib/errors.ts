@@ -24,6 +24,7 @@ const MAP: Record<string, string> = {
   estado_invalido: 'Esa operación ya no se puede hacer en el estado actual.',
   proveedor_invalido: 'El proveedor no existe o está inactivo.',
   recepcion_excede: 'Estás recibiendo más de lo pedido.',
+  demasiadas_solicitudes: 'Hay muchas solicitudes ahora mismo. Intenta en un rato o escríbenos por WhatsApp.',
   id_en_uso: 'Conflicto de identificador. Intenta de nuevo.',
 }
 export function friendlyError(msg: string): string {

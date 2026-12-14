@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useApp } from '../state/store'
 import { Icon } from '../ui/kit'
+import type { NavId } from '../nav'
 import { clp, qtyLabel, relTime } from '../lib/format'
 import { byDay, byHour, byMethod, closedShiftsWithDiff, fiadoByStore, lowStock, salesInRange, statsByStore, topProducts, productPerformance, stagnant, toCsv, salesInRange as sir, type Range } from '../lib/analytics'
 
 const GREEN = '#326BE6', CORAL = '#35C6D9'
 const fmtK = (v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))
 
-export default function Panel() {
+export default function Panel({ go }: { go?: (id: NavId) => void }) {
   const stores = useApp(s => s.stores).filter(s => s.active)
   const sales = useApp(s => s.sales), saleItems = useApp(s => s.saleItems), products = useApp(s => s.products), customers = useApp(s => s.customers)
   const shifts = useApp(s => s.shifts), salePayments = useApp(s => s.salePayments)
@@ -53,8 +54,6 @@ export default function Panel() {
         <select value={scope} onChange={e => setScope(e.target.value)} className="min-h-[40px] px-3 rounded-full bg-white border border-line text-[13px] font-bold">
           <option value="all">Todas las bodegas</option>{stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <button onClick={exportCsv} className="btn-ghost !min-h-[40px] !px-3.5 text-[13px]"><Icon name="download" className="w-4 h-4" />Excel (CSV)</button>
-        <button onClick={() => window.print()} className="btn-ghost !min-h-[40px] !px-3.5 text-[13px]"><Icon name="file" className="w-4 h-4" />PDF</button>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
@@ -72,15 +71,19 @@ export default function Panel() {
           </ResponsiveContainer>
         </Card>
 
-        <Card title="Comparar bodegas">
-          <div className="space-y-2.5">
+        <Card title="Comparar bodegas" wide>
+          <div className="grid sm:grid-cols-2 gap-3">
             {d.stats.map(s => {
-              const max = Math.max(1, ...d.stats.map(x => x.total))
+              const best = Math.max(...d.stats.map(x => x.total))
               return (
-                <div key={s.storeId}>
-                  <div className="flex justify-between text-[13px] mb-1"><b className="truncate pr-2">{nameOf(s.storeId)}</b><b>{clp(s.total)}</b></div>
-                  <div className="h-2.5 rounded-full bg-canvas overflow-hidden"><div className="h-full rounded-full bg-electric" style={{ width: `${(s.total / max) * 100}%` }} /></div>
-                  <p className="text-[11px] text-muted mt-1">{s.count} ventas · ticket {clp(s.ticket)} · margen {clp(s.margin)}</p>
+                <div key={s.storeId} className={`rounded-2xl border-2 p-4 text-center ${s.total === best && d.stats.length > 1 && best > 0 ? 'border-electric bg-electricSoft/40' : 'border-line'}`}>
+                  <p className="text-[17px] font-extrabold">{nameOf(s.storeId)}</p>
+                  <p className="text-[13px] font-semibold text-muted mt-2">Vendió</p>
+                  <p className="text-[28px] font-extrabold leading-tight">{clp(s.total)}</p>
+                  <p className="text-[13px] font-semibold text-muted mt-2">Ganó (ganancia)</p>
+                  <p className="text-[28px] font-extrabold leading-tight text-electricDark">{clp(s.margin)}</p>
+                  <p className="text-[12px] text-muted mt-2">{s.count} ventas</p>
+                  {s.total === best && d.stats.length > 1 && best > 0 && <span className="inline-block mt-2 bg-electric text-white text-[12px] font-extrabold px-3 py-1 rounded-full">Vendió más</span>}
                 </div>
               )
             })}
@@ -96,7 +99,7 @@ export default function Panel() {
         </Card>
 
         <Card title="Más vendidos">
-          {d.top.length ? d.top.map((t, i) => <div key={t.name} className="flex justify-between text-[13px] py-1.5 border-b border-canvas last:border-0"><span><b>{i + 1}.</b> {t.name}</span><span className="text-muted">{qtyLabel(t.qty)} · <b className="text-midnight">{clp(t.total)}</b></span></div>) : <Empty />}
+          {d.top.length ? d.top.map((t, i) => <div key={t.name} className="flex justify-between text-[13px] py-1.5 border-b border-canvas last:border-0"><span><b>{i + 1}.</b> {t.name}</span><span className="text-right"><b className="text-electricDark text-[14px]">{qtyLabel(t.qty)} vendidos</b><span className="block text-[11px] text-muted">{clp(t.total)}</span></span></div>) : <Empty />}
         </Card>
 
         <Card title="Queda poco stock">
@@ -105,9 +108,7 @@ export default function Panel() {
 
         <Card title="Fiado pendiente">
           {d.fiado.map(f => <div key={f.storeId} className="flex justify-between text-[13px] py-1.5"><span>{nameOf(f.storeId)}</span><b className="text-crit">{clp(f.debt)}</b></div>)}
-          <div className="mt-2 space-y-1">
-            {customers.filter(c => ids.includes(c.store_id) && c.debt > 0).sort((a, b) => b.debt - a.debt).slice(0, 5).map(c => <div key={c.id} className="flex justify-between text-[12px] text-muted"><span>{c.name}</span><span>{clp(c.debt)}</span></div>)}
-          </div>
+          {go && <button onClick={() => go('clientes')} className="btn-soft w-full mt-3 !min-h-[44px] text-[13px]"><Icon name="fiado" className="w-4 h-4" />Ver quién debe (Clientes y fiados)</button>}
         </Card>
 
         <Card title="Rentabilidad real por producto" wide>
@@ -122,8 +123,12 @@ export default function Panel() {
         </Card>
 
         <Card title="Cierres de caja con diferencia" wide>
-          {d.diffs.length ? d.diffs.map(s => { const diff = (s.counted_cash ?? 0) - (s.expected_cash ?? 0); return <div key={s.id} className="flex justify-between text-[13px] py-1.5 border-b border-canvas last:border-0"><span>{relTime(s.closed_at!)} · {nameOf(s.store_id)} · {s.staff_name}</span><b className={diff < 0 ? 'text-crit' : 'text-electricDark'}>{diff < 0 ? 'Falta ' : 'Sobra '}{clp(Math.abs(diff))}</b></div> }) : <Empty text="Sin diferencias recientes" />}
+          {d.diffs.length ? d.diffs.map(s => { const diff = (s.counted_cash ?? 0) - (s.expected_cash ?? 0); return <div key={s.id} className="flex justify-between text-[13px] py-1.5 border-b border-canvas last:border-0"><span>{relTime(s.closed_at!)} · {nameOf(s.store_id)}</span><b className={diff < 0 ? 'text-crit' : 'text-electricDark'}>{diff < 0 ? 'Falta ' : 'Sobra '}{clp(Math.abs(diff))}</b></div> }) : <Empty text="Sin diferencias recientes" />}
         </Card>
+      </div>
+      <div className="flex flex-wrap gap-2 mt-4 no-print">
+        <button onClick={exportCsv} className="btn-primary !min-h-[48px] !px-5 text-[14px]"><Icon name="download" className="w-4 h-4" />Descargar Excel</button>
+        <button onClick={() => window.print()} className="btn-ghost !min-h-[48px] !px-5 text-[14px]"><Icon name="file" className="w-4 h-4" />Guardar PDF</button>
       </div>
     </div>
   )

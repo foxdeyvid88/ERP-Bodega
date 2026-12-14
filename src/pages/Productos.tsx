@@ -106,7 +106,7 @@ function EditSheet({ init, onClose }: { init: Partial<Product>; onClose: () => v
           <Field label="Costo (CLP)"><input className="inp" inputMode="numeric" value={f.cost} onChange={set('cost')} /></Field>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          <Field label="Unidad"><select className="inp" value={f.unit} onChange={set('unit')}><option>unid.</option><option>kg</option><option>litro</option><option>pack</option></select></Field>
+          <Field label="Unidad"><select className="inp" value={f.unit} onChange={set('unit')}><option value="unid.">Por unidad</option><option value="kg">Por kilo (se vende por gramaje)</option><option value="litro">Por litro</option><option value="pack">Pack</option></select></Field>
           <Field label="Avisar si queda menos de"><input className="inp" inputMode="decimal" value={f.min} onChange={set('min')} /></Field>
         </div>
         {isNew && <Field label="Stock inicial"><input className="inp" inputMode="decimal" value={f.stock} onChange={set('stock')} /></Field>}

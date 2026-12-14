@@ -1,6 +1,6 @@
 import type { Role } from './lib/types'
 
-export type NavId = 'vender' | 'caja' | 'ventas' | 'productos' | 'traspasos' | 'compras' | 'clientes' | 'reportes' | 'bodegas' | 'equipo'
+export type NavId = 'vender' | 'caja' | 'ventas' | 'productos' | 'traspasos' | 'compras' | 'recepcion' | 'clientes' | 'reportes' | 'bodegas' | 'config' | 'equipo'
 
 export interface NavItem { id: NavId; label: string; short?: string; icon: string; boss?: boolean }
 export interface NavBlock { title: string; items: NavItem[] }
@@ -14,6 +14,7 @@ export const NAV: NavBlock[] = [
   ] },
   { title: 'Inventario', items: [
     { id: 'productos', label: 'Productos y stock', short: 'Productos', icon: 'productos' },
+    { id: 'recepcion', label: 'Recepción de mercadería', short: 'Recepción', icon: 'truck' },
     { id: 'traspasos', label: 'Traspasos', icon: 'truck' },
     { id: 'compras', label: 'Compras y proveedores', short: 'Compras', icon: 'compras', boss: true },
   ] },
@@ -23,6 +24,7 @@ export const NAV: NavBlock[] = [
   ] },
   { title: 'Administración', items: [
     { id: 'bodegas', label: 'Mis bodegas', icon: 'building', boss: true },
+    { id: 'config', label: 'Configuración de la bodega', short: 'Config.', icon: 'settings', boss: true },
     { id: 'equipo', label: 'Equipo y roles', icon: 'users', boss: true },
   ] },
 ]

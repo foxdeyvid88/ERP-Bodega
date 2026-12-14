@@ -25,3 +25,6 @@ export function relTime(iso: string, now = Date.now()): string {
   return `${d.getDate()}/${d.getMonth() + 1}, ${hh}:${mm}`
 }
 export const startOfDay = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
+
+/** Cantidad con su unidad: los productos por kilo se muestran en gramos cuando es menos de 1 kg. */
+export const qtyUnit = (n: number, unit: string) => (unit === 'kg' ? (n < 1 ? `${Math.round(n * 1000)} g` : `${qtyLabel(n)} kg`) : qtyLabel(n))

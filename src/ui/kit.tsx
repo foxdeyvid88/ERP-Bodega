@@ -3,14 +3,14 @@ import {
   ArrowLeft, ArrowLeftRight, ArrowRight, ChevronUp, Banknote, BookUser, ChartLine, Check, ChevronDown, CloudCheck, CloudOff, Coffee, CreditCard, Croissant,
   CupSoda, Delete, Droplet, Egg, Ellipsis, History, Lock, LogOut, MessageCircle, Milk, Package, PackagePlus, Pencil, Plus, Receipt,
   Repeat, ScanBarcode, Search, ShoppingCart, Store, Trash2, TriangleAlert, User, Wallet, Wheat, X, type LucideIcon,
-  LayoutDashboard, Truck, ClipboardList, Users, Pause, Tag, Download, Percent, Boxes, Building2, FileText, Keyboard, Clock, Play, ShieldCheck, Calculator, TrendingUp,
+  LayoutDashboard, Truck, ClipboardList, Users, Pause, Tag, Download, Percent, Boxes, Building2, FileText, Keyboard, Clock, Play, ShieldCheck, Calculator, TrendingUp, Settings, MoreVertical,
 } from 'lucide-react'
 
 /* ───────── Toast ───────── */
-type T = { id: number; msg: string; tone: 'green' | 'coral' }
+type T = { id: number; msg: string; tone: 'green' | 'coral' | 'warn' }
 let toasts: T[] = []
 const subs = new Set<() => void>()
-export function toast(msg: string, tone: 'green' | 'coral' = 'green') {
+export function toast(msg: string, tone: 'green' | 'coral' | 'warn' = 'green') {
   const t = { id: Date.now() + Math.random(), msg, tone }
   toasts = [...toasts, t]; subs.forEach(f => f())
   setTimeout(() => { toasts = toasts.filter(x => x.id !== t.id); subs.forEach(f => f()) }, 2600)
@@ -21,7 +21,7 @@ export function Toaster() {
   return (
     <div className="pointer-events-none fixed left-0 right-0 top-3 z-[90] flex flex-col items-center gap-2 px-4" role="status" aria-live="polite">
       {toasts.map(t => (
-        <div key={t.id} className={`bg-midnight text-white border-l-4 ${t.tone === 'coral' ? 'border-crit' : 'border-electric'} px-4 py-3 rounded-2xl shadow-xl text-sm font-semibold max-w-[360px]`}>{t.msg}</div>
+        <div key={t.id} className={`bg-midnight text-white border-l-4 ${t.tone === 'coral' ? 'border-crit' : t.tone === 'warn' ? 'border-warn' : 'border-electric'} px-4 py-3 rounded-2xl shadow-xl text-sm font-semibold max-w-[360px]`}>{t.msg}</div>
       ))}
     </div>
   )
@@ -97,7 +97,7 @@ const MAP: Record<string, LucideIcon> = {
   search: Search, camera: ScanBarcode, cloud: CloudCheck, cloudOff: CloudOff, chevron: ChevronDown, back: ArrowLeft,
   cash: Banknote, card: CreditCard, transfer: ArrowLeftRight, whatsapp: MessageCircle, backspace: Delete,
   trash: Trash2, edit: Pencil, plus: Plus, boxplus: PackagePlus, history: History, user: User, more: Ellipsis,
-  resumen: LayoutDashboard, truck: Truck, compras: ClipboardList, users: Users, pause: Pause, tag: Tag, download: Download, percent: Percent, boxes: Boxes, building: Building2, file: FileText, keyboard: Keyboard, clock: Clock, play: Play, shield: ShieldCheck, calc: Calculator, trend: TrendingUp,
+  resumen: LayoutDashboard, truck: Truck, compras: ClipboardList, users: Users, pause: Pause, tag: Tag, download: Download, percent: Percent, boxes: Boxes, building: Building2, file: FileText, keyboard: Keyboard, clock: Clock, play: Play, shield: ShieldCheck, calc: Calculator, trend: TrendingUp, settings: Settings, dots: MoreVertical,
   logout: LogOut, check: Check, receipt: Receipt, swap: Repeat, lock: Lock, close: X, alert: TriangleAlert, next: ArrowRight, up: ChevronUp,
 }
 export function Icon({ name, className = 'w-5 h-5', stroke = 2 }: { name: string; className?: string; stroke?: number }) {

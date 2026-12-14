@@ -101,7 +101,7 @@ interface AppState extends Data {
 
   // carrito
   setScreen(s: Screen): void
-  addToCart(productId: string): void
+  addToCart(productId: string, qty?: number): void
   addFreeLine(name: string, price: number): void
   setCartQty(key: string, qty: number): void
   clearCart(): void
@@ -145,6 +145,7 @@ interface AppState extends Data {
   addCashMovement(type: CashMovement['type'], amount: number, note: string): void
 
   // administración
+  saveStoreConfig(storeId: string, cupoFiado: number | null): void
   addStore(name: string, comuna: string): Promise<string | null>
   saveStaff(a: { id?: string; name: string; role: Role; store_id: string | null; pin?: string; password?: string }): Promise<string | null>
   deactivateStaff(id: string): Promise<string | null>
@@ -382,10 +383,11 @@ export const useApp = create<AppState>((set, get) => {
 
     /* ───────── carrito ───────── */
     setScreen(screen) { set({ screen }) },
-    addToCart(productId) {
+    addToCart(productId, qty = 1) {
       set(s => {
         const ex = s.cart.find(c => c.productId === productId)
-        return { cart: ex ? s.cart.map(c => c.key === ex.key ? { ...c, qty: c.qty + 1 } : c) : [...s.cart, { key: productId, productId, qty: 1 }] }
+        const r3 = (n: number) => Math.round(n * 1000) / 1000
+        return { cart: ex ? s.cart.map(c => c.key === ex.key ? { ...c, qty: r3(c.qty + qty) } : c) : [...s.cart, { key: productId, productId, qty }] }
       })
     },
     addFreeLine(name, price) {
@@ -665,9 +667,11 @@ export const useApp = create<AppState>((set, get) => {
         enqueue({ rpc: 'save_customer', args: { p_id: next.id, p_store_id: next.store_id, p_name: next.name, p_phone: next.phone, p_active: next.active, p_credit_limit: next.credit_limit ?? null } })
         return next.id
       }
-      const cu: Customer = { id: uid(), store_id: c.store_id ?? get().deviceStoreId!, name: c.name, phone: c.phone ?? '', debt: 0, last_notice_at: null, active: true }
+      const sid = c.store_id ?? get().deviceStoreId!
+      const dflt = get().stores.find(x => x.id === sid)?.cupo_fiado_defecto ?? null
+      const cu: Customer = { id: uid(), store_id: sid, name: c.name, phone: c.phone ?? '', debt: 0, last_notice_at: null, active: true, credit_limit: c.credit_limit ?? dflt }
       set(s => ({ customers: [...s.customers, cu] }))
-      enqueue({ rpc: 'save_customer', args: { p_id: cu.id, p_store_id: cu.store_id, p_name: cu.name, p_phone: cu.phone, p_active: true, p_credit_limit: null } })
+      enqueue({ rpc: 'save_customer', args: { p_id: cu.id, p_store_id: cu.store_id, p_name: cu.name, p_phone: cu.phone, p_active: true, p_credit_limit: cu.credit_limit ?? null } })
       return cu.id
     },
     addFiado(customerId, amount, detail) {
@@ -720,6 +724,10 @@ export const useApp = create<AppState>((set, get) => {
     },
 
     /* ───────── administración ───────── */
+    saveStoreConfig(storeId, cupoFiado) {
+      set(s => ({ stores: s.stores.map(x => x.id === storeId ? { ...x, cupo_fiado_defecto: cupoFiado } : x) }))
+      enqueue({ rpc: 'guardar_config_bodega', args: { p_store_id: storeId, p_cupo_fiado_defecto: cupoFiado } })
+    },
     async addStore(name, comuna) {
       const id = uid()
       if (get().mode === 'cloud') return callNow('add_store', { p_id: id, p_name: name, p_comuna: comuna })

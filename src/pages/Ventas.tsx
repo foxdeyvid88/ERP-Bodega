@@ -21,6 +21,7 @@ export default function Ventas({ go }: { go: (id: NavId) => void }) {
   const [day, setDay] = useState(ymd(new Date()))
   const [open, setOpen] = useState<Sale | null>(null); const [rec, setRec] = useState(false)
   const isToday = day === ymd(new Date())
+  const shift = (n: number) => { const x = new Date(day + 'T12:00:00'); x.setDate(x.getDate() + n); const v = ymd(x); if (v <= ymd(new Date())) setDay(v) }
 
   const d = useMemo(() => {
     const mine = sales.filter(s => s.store_id === store.id && ymd(new Date(s.created_at)) === day).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
@@ -57,7 +58,14 @@ export default function Ventas({ go }: { go: (id: NavId) => void }) {
     <div className="px-5 pt-3 pb-10 max-w-5xl mx-auto">
       <div className="flex items-end justify-between gap-3 mb-3">
         <div><h1 className="text-[26px] font-extrabold">Ventas</h1><p className="text-[13px] text-muted font-medium">{store.name} · {isToday ? 'hoy' : new Date(day + 'T00:00:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
-        <input type="date" aria-label="Día" className="inp !w-auto !min-h-[42px]" value={day} max={ymd(new Date())} onChange={e => e.target.value && setDay(e.target.value)} />
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button aria-label="Día anterior" onClick={() => shift(-1)} className="pressable w-11 h-11 rounded-xl bg-white border border-line flex items-center justify-center text-[20px] font-bold">‹</button>
+          <label className="relative min-h-[44px] px-4 rounded-xl bg-white border border-line flex items-center gap-2 text-[14px] font-bold cursor-pointer">
+            <Icon name="clock" className="w-4 h-4 text-electric" />{isToday ? 'Hoy' : new Date(day + 'T00:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}
+            <input type="date" aria-label="Elegir día" className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" value={day} max={ymd(new Date())} onChange={e => e.target.value && setDay(e.target.value)} />
+          </label>
+          <button aria-label="Día siguiente" disabled={isToday} onClick={() => shift(1)} className="pressable w-11 h-11 rounded-xl bg-white border border-line flex items-center justify-center text-[20px] font-bold disabled:opacity-30">›</button>
+        </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
         <Kpi dark l={isToday ? 'Vendido hoy' : 'Vendido'} v={clp(d.total)} sub={`${d.ok.length} venta${d.ok.length === 1 ? '' : 's'}`} />
