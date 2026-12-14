@@ -2,6 +2,7 @@
 const MAP: Record<string, string> = {
   sesion_invalida: 'Tu turno venció. Vuelve a ingresar con tu PIN.',
   no_autenticado: 'Tu sesión expiró. Inicia sesión de nuevo.',
+  pin_en_uso: 'Ese PIN ya lo usa otra persona. Elige otro.',
   sin_permiso: 'No tienes permiso para hacer esto.',
   caja_cerrada: 'La caja está cerrada. Ábrela para vender.',
   caja_ya_abierta: 'Esta bodega ya tiene una caja abierta.',

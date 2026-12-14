@@ -95,7 +95,7 @@ interface AppState extends Data {
 
   // dispositivo y turno de usuario
   setDeviceStore(id: string): void
-  loginStaff(id: string, pin: string): Promise<string | null>
+  loginPin(pin: string): Promise<string | null>
   logoutStaff(): void
 
   // carrito
@@ -221,6 +221,9 @@ export const useApp = create<AppState>((set, get) => {
       const snap = await idbGet<Persisted>(storageKey('cloud', data.user.id))
       set({ ...emptyData(), ...(snap ?? {}), outbox: snap?.outbox ?? [], deviceStoreId: snap?.deviceStoreId ?? null, mode: 'cloud', userId: data.user.id, userEmail: data.user.email ?? null, staffId: null, token: null, tokenExp: null })
       await get().pull()
+      // Si la empresa tiene más de una bodega se pregunta a cuál ingresar; con una sola entra directo.
+      const act = get().stores.filter(x => x.active)
+      set({ deviceStoreId: act.length === 1 ? act[0].id : null })
       return null
     },
     async signUp(email, password) {
@@ -240,7 +243,7 @@ export const useApp = create<AppState>((set, get) => {
     async startDemo() {
       const d = await buildDemo()
       localStorage.setItem('bodega:mode', 'demo')
-      set({ ...d, mode: 'demo', outbox: [], deviceStoreId: d.stores[0].id, staffId: null, cart: [], screen: 'vender' })
+      set({ ...d, mode: 'demo', outbox: [], deviceStoreId: null, staffId: null, cart: [], screen: 'vender' })
     },
     async createCompany({ company, store, comuna, ownerName, pin }) {
       if (!supabase) return 'Supabase aún no está configurado.'
@@ -335,22 +338,23 @@ export const useApp = create<AppState>((set, get) => {
 
     /* ───────── dispositivo / turno ───────── */
     setDeviceStore(id) { set({ deviceStoreId: id, cart: [], screen: 'vender' }) },
-    async loginStaff(id, pin) {
-      const s = get().staff.find(x => x.id === id && x.active)
-      if (!s) return 'Usuario no encontrado.'
+    async loginPin(pin) {
+      const storeId = get().deviceStoreId
       if (get().mode === 'demo') {
-        const ok = await verifyPin(pin, s.pin_hash ?? '', s.pin_salt ?? '')
-        if (!ok) return 'PIN incorrecto, intenta de nuevo.'
-        set({ staffId: id })
-        return null
+        const cands = get().staff.filter(x => x.active && (x.store_id === null || x.store_id === storeId))
+        for (const c of cands) {
+          if (await verifyPin(pin, c.pin_hash ?? '', c.pin_salt ?? '')) { set({ staffId: c.id }); return null }
+        }
+        return 'PIN incorrecto, intenta de nuevo.'
       }
-      // Nube: el PIN lo verifica el servidor (con bloqueo por intentos). Se necesita internet para iniciar turno.
-      if (!supabase || !navigator.onLine) return 'Necesitas internet para iniciar tu turno.'
-      const { data, error } = await supabase.rpc('staff_login', { p_staff_id: id, p_pin: pin, p_store_id: get().deviceStoreId })
+      // Nube: el servidor busca de quién es el PIN (único en la empresa) y bloquea tras 5 intentos fallidos.
+      if (!supabase || !navigator.onLine) return 'Necesitas internet para identificarte.'
+      const { data, error } = await supabase.rpc('staff_login_pin', { p_pin: pin, p_store_id: storeId })
       if (error) return friendlyError(error.message)
-      const r = data as { ok: boolean; error?: string; left?: number; token?: string; store_id?: string | null; expires_at?: string }
-      if (!r.ok) return r.error === 'bloqueado' ? 'Demasiados intentos. Espera 5 minutos o pide ayuda al dueño.' : `PIN incorrecto${r.left ? ` (te quedan ${r.left} intentos)` : ''}.`
-      set({ staffId: id, token: r.token!, tokenExp: r.expires_at ?? null })
+      const r = data as { ok: boolean; error?: string; left?: number; token?: string; staff_id?: string; expires_at?: string }
+      if (!r.ok) return r.error === 'bloqueado' ? 'Demasiados intentos. Espera 5 minutos o pide ayuda al jefe.' : `PIN incorrecto${r.left ? ` (te quedan ${r.left} intentos)` : ''}.`
+      if (!get().staff.some(x => x.id === r.staff_id)) await get().pull()
+      set({ staffId: r.staff_id!, token: r.token!, tokenExp: r.expires_at ?? null })
       return null
     },
     logoutStaff() {
@@ -711,7 +715,10 @@ export const useApp = create<AppState>((set, get) => {
         return callNow('save_staff', { p_id: existing?.id ?? uid(), p_name: name, p_role: existing?.role ?? role, p_store_id: store_id, p_pin: pin ?? null })
       }
       let hash = existing?.pin_hash ?? '', salt = existing?.pin_salt ?? ''
-      if (pin) { salt = newSalt(); hash = await hashPin(pin, salt) }
+      if (pin) {
+        for (const o of get().staff) if (o.active && o.id !== existing?.id && await verifyPin(pin, o.pin_hash ?? '', o.pin_salt ?? '')) return 'Ese PIN ya lo usa otra persona. Elige otro.'
+        salt = newSalt(); hash = await hashPin(pin, salt)
+      }
       const next: Staff = { id: existing?.id ?? uid(), name, role, store_id, pin_hash: hash, pin_salt: salt, active: existing?.active ?? true }
       set(s => ({ staff: existing ? s.staff.map(x => x.id === next.id ? next : x) : [...s.staff, next] }))
       return null
