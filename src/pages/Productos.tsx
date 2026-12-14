@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { daysUntil } from '../lib/alerts'
 import { useApp, selectStaff, selectStore } from '../state/store'
 import { Field, Icon, Sheet, toast } from '../ui/kit'
 import { clp, qtyLabel } from '../lib/format'
@@ -14,7 +15,12 @@ const autoSku = (name: string) => {
 export default function Productos() {
   const store = useApp(selectStore)!
   const staff = useApp(selectStaff)!
-  const all = useApp(s => s.products)
+  const all = useApp(s => s.products), lots = useApp(s => s.lots)
+  const nearest = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const l of lots) if (l.qty_remaining > 0 && l.expires_on && (!m.has(l.product_id) || l.expires_on < m.get(l.product_id)!)) m.set(l.product_id, l.expires_on)
+    return m
+  }, [lots])
   const [q, setQ] = useState(''); const [filter, setFilter] = useState<'Todos' | 'Queda poco' | 'Sin stock'>('Todos')
   const [edit, setEdit] = useState<Partial<Product> | null>(null)
   const [restock, setRestock] = useState<Product | null>(null)
@@ -52,6 +58,7 @@ export default function Productos() {
                 <p className="font-bold text-[15px] truncate">{p.name}</p>
                 <p className="text-[13px] font-semibold text-muted">{clp(p.price)}{boss && p.cost ? ` · costo ${clp(p.cost)} · margen ${Math.round(((p.price - p.cost) / p.price) * 100)}%` : ''}</p>
                 <p className={`text-[13px] font-extrabold ${out ? 'text-[#DC2626]' : low ? 'text-crit' : 'text-electricDark'}`}>{out ? 'Sin stock' : `${qtyLabel(p.stock)} ${p.unit}`}{low ? ' · queda poco' : ''}</p>
+                {nearest.has(p.id) && (() => { const d = daysUntil(nearest.get(p.id)!); return d <= 14 ? <p className={`text-[12px] font-bold ${d < 0 ? 'text-[#DC2626]' : 'text-crit'}`}>{d < 0 ? 'Lote vencido' : d === 0 ? 'Vence hoy' : `Vence en ${d} d`}</p> : null })()}
               </div>
               <div className="flex flex-col gap-1.5 shrink-0">
                 <button className="btn-soft !min-h-[36px] !px-3 text-[12px]" onClick={() => setRestock(p)}><Icon name="boxplus" className="w-4 h-4" />Ingreso</button>
@@ -114,11 +121,11 @@ function EditSheet({ init, onClose }: { init: Partial<Product>; onClose: () => v
 }
 
 function RestockSheet({ p, onClose }: { p: Product; onClose: () => void }) {
-  const [qty, setQty] = useState('12'); const [cost, setCost] = useState(String(p.cost || '')); const [note, setNote] = useState('')
+  const [qty, setQty] = useState('12'); const [cost, setCost] = useState(String(p.cost || '')); const [note, setNote] = useState(''); const [lot, setLot] = useState(''); const [exp, setExp] = useState('')
   const save = () => {
     const q = parseFloat(qty.replace(',', '.'))
     if (!q || q <= 0) return toast('Ingresa una cantidad válida', 'coral')
-    useApp.getState().restock(p.id, q, parseInt(cost || '0', 10) || null, note.trim())
+    useApp.getState().restock(p.id, q, parseInt(cost || '0', 10) || null, note.trim(), lot.trim(), exp || null)
     toast(`+${qtyLabel(q)} ${p.unit} en ${p.name}`); onClose()
   }
   return (
@@ -132,6 +139,10 @@ function RestockSheet({ p, onClose }: { p: Product; onClose: () => void }) {
           <Field label="Costo unit. (opcional)"><input className="inp" inputMode="numeric" value={cost} onChange={e => setCost(e.target.value)} /></Field>
         </div>
         <Field label="Proveedor o nota (opcional)"><input className="inp" value={note} onChange={e => setNote(e.target.value)} placeholder="Ej: Distribuidora Central" /></Field>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Lote (opcional)"><input className="inp" value={lot} onChange={e => setLot(e.target.value)} /></Field>
+          <Field label="Vence (opcional)"><input type="date" className="inp" value={exp} onChange={e => setExp(e.target.value)} /></Field>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={save}>Sumar al stock</button></div>
     </Sheet>

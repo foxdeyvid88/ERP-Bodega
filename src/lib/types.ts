@@ -44,10 +44,28 @@ export interface CashMovement {
   id: string; store_id: string; shift_id: string
   type: 'retiro' | 'gasto' | 'ingreso'; amount: number; note: string; staff_name: string; created_at: string
 }
+export type StockReason = 'ingreso' | 'ajuste' | 'merma' | 'compra' | 'traspaso_salida' | 'traspaso_entrada' | 'traspaso_anulado'
 export interface StockMovement {
   id: string; store_id: string; product_id: string; delta: number
-  reason: 'ingreso' | 'ajuste'; note: string; staff_name: string; created_at: string
+  reason: StockReason; note: string; staff_name: string; created_at: string; ref?: string | null
 }
+export const REASON_LABEL: Record<StockReason | 'venta' | 'anulacion', string> = {
+  ingreso: 'Ingreso', ajuste: 'Ajuste', merma: 'Merma', compra: 'Compra', traspaso_salida: 'Traspaso (salida)', traspaso_entrada: 'Traspaso (entrada)',
+  traspaso_anulado: 'Traspaso anulado', venta: 'Venta', anulacion: 'Venta anulada',
+}
+export interface Supplier { id: string; name: string; rut: string; phone: string; email: string; payment_days: number; active: boolean }
+export interface Lot { id: string; store_id: string; product_id: string; lot_code: string; expires_on: string | null; qty_initial: number; qty_remaining: number; received_at: string }
+export interface Transfer {
+  id: string; folio: number; from_store: string; to_store: string; status: 'enviado' | 'recibido' | 'anulado'
+  note: string; created_by: string; created_at: string; received_by: string | null; received_at: string | null
+}
+export interface TransferItem { id: string; transfer_id: string; product_id: string | null; name: string; sku: string | null; barcode?: string | null; unit: string; price: number; cost: number; qty: number }
+export interface Purchase {
+  id: string; store_id: string; supplier_id: string; folio: number; status: 'borrador' | 'enviada' | 'parcial' | 'recibida' | 'anulada'
+  expected_on: string | null; note: string; created_by: string; created_at: string
+}
+export interface PurchaseItem { id: string; purchase_id: string; product_id: string; qty_ordered: number; qty_received: number; unit_cost: number }
+export interface Payable { id: string; store_id: string; supplier_id: string; purchase_id: string | null; amount: number; due_on: string; paid_at: string | null; paid_method: string | null; created_at: string }
 
 /** Línea del carrito: un producto del catálogo o un monto libre (sin producto). */
 export interface CartLine { key: string; productId?: string; qty: number; free?: { name: string; price: number } }

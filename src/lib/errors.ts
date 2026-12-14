@@ -18,6 +18,10 @@ const MAP: Record<string, string> = {
   descuento_invalido: 'El descuento no es válido.',
   descuento_no_permitido: 'Un vendedor puede dar hasta 10% de descuento. Pide autorización al jefe.',
   cupo_excedido: 'El cliente supera su cupo máximo de crédito.',
+  stock_insuficiente: 'No hay stock suficiente en la bodega de origen.',
+  estado_invalido: 'Esa operación ya no se puede hacer en el estado actual.',
+  proveedor_invalido: 'El proveedor no existe o está inactivo.',
+  recepcion_excede: 'Estás recibiendo más de lo pedido.',
   id_en_uso: 'Conflicto de identificador. Intenta de nuevo.',
 }
 export function friendlyError(msg: string): string {

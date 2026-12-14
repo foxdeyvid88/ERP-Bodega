@@ -10,6 +10,8 @@ import Productos from './pages/Productos'
 import Fiado from './pages/Fiado'
 import Caja from './pages/Caja'
 const Panel = lazy(() => import('./pages/Panel'))
+const Traspasos = lazy(() => import('./pages/Traspasos'))
+const Compras = lazy(() => import('./pages/Compras'))
 const Resumen = lazy(() => import('./pages/Resumen'))
 import Plan from './pages/Plan'
 
@@ -108,6 +110,8 @@ function Shell() {
             {tab === 'vender' && <Vender />}
             {tab === 'caja' && <Caja />}
             {tab === 'productos' && <Productos />}
+            {tab === 'traspasos' && <Traspasos />}
+            {tab === 'compras' && isBoss && <Compras />}
             {tab === 'clientes' && <Fiado />}
             {tab === 'reportes' && isBoss && <Panel />}
             {tab === 'bodegas' && isBoss && <Plan section="bodegas" />}

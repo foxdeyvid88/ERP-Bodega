@@ -1,6 +1,6 @@
 import type { Role } from './lib/types'
 
-export type NavId = 'resumen' | 'vender' | 'caja' | 'productos' | 'clientes' | 'reportes' | 'bodegas' | 'equipo'
+export type NavId = 'resumen' | 'vender' | 'caja' | 'productos' | 'traspasos' | 'compras' | 'clientes' | 'reportes' | 'bodegas' | 'equipo'
 
 export interface NavItem { id: NavId; label: string; short?: string; icon: string; boss?: boolean }
 export interface NavBlock { title: string; items: NavItem[] }
@@ -14,6 +14,8 @@ export const NAV: NavBlock[] = [
   ] },
   { title: 'Inventario', items: [
     { id: 'productos', label: 'Productos y stock', short: 'Productos', icon: 'productos' },
+    { id: 'traspasos', label: 'Traspasos', icon: 'truck' },
+    { id: 'compras', label: 'Compras y proveedores', short: 'Compras', icon: 'compras', boss: true },
   ] },
   { title: 'Comercial', items: [
     { id: 'clientes', label: 'Clientes y fiados', short: 'Clientes', icon: 'fiado' },

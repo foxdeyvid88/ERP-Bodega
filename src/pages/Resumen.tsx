@@ -5,12 +5,14 @@ import { Icon } from '../ui/kit'
 import { clp, qtyLabel, relTime } from '../lib/format'
 import { debtAging } from '../lib/aging'
 import { salesInRange, statsByStore } from '../lib/analytics'
+import { inventoryAlerts } from '../lib/alerts'
 import type { NavId } from '../nav'
 
 /** Panel ejecutivo diario de la bodega activa. */
 export default function Resumen({ go }: { go: (id: NavId) => void }) {
   const store = useApp(selectStore)!
   const sales = useApp(s => s.sales), saleItems = useApp(s => s.saleItems), products = useApp(s => s.products), customers = useApp(s => s.customers)
+  const lots = useApp(s => s.lots), purchases = useApp(s => s.purchases), payables = useApp(s => s.payables), suppliers = useApp(s => s.suppliers)
   const fiado = useApp(s => s.fiado), cashMovs = useApp(s => s.cashMovs), shifts = useApp(s => s.shifts)
 
   const d = useMemo(() => {
@@ -40,7 +42,7 @@ export default function Resumen({ go }: { go: (id: NavId) => void }) {
   const Kpi = ({ l, v, sub, dark }: { l: string; v: string; sub?: string; dark?: boolean }) => (
     <div className={`bodega-card p-4 ${dark ? '!bg-midnight !border-midnight text-white' : ''}`}><p className={`text-[12px] font-semibold ${dark ? 'text-white/70' : 'text-muted'}`}>{l}</p><p className="text-[24px] font-extrabold font-display leading-tight">{v}</p>{sub && <p className={`text-[11px] ${dark ? 'text-white/60' : 'text-muted'}`}>{sub}</p>}</div>
   )
-  const extra: Alert[] = []
+  const extra: Alert[] = useMemo(() => inventoryAlerts({ storeId: store.id, lots, products, purchases, payables, suppliers }), [store.id, lots, products, purchases, payables, suppliers])
   type Alert = { id: string; tone: 'crit' | 'warn'; title: string; detail: string; to: NavId }
   const list: Alert[] = [
     ...(d.out.length ? [{ id: 'out', tone: 'crit' as const, title: `${d.out.length} producto${d.out.length > 1 ? 's' : ''} agotado${d.out.length > 1 ? 's' : ''}`, detail: d.out.slice(0, 3).map(p => p.name).join(', '), to: 'productos' as NavId }] : []),
