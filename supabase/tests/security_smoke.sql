@@ -3,14 +3,14 @@
 insert into auth.users values ('00000000-0000-0000-0000-0000000000a1'),('00000000-0000-0000-0000-0000000000b2');
 set role authenticated;
 set request.jwt.sub = '00000000-0000-0000-0000-0000000000a1';
-select 'create_company', public.create_company('Rosa','10000000-0000-0000-0000-000000000001','Centro','Stgo','Rosa','1234');
+select 'create_company', public.create_company('Rosa','10000000-0000-0000-0000-000000000001','Centro','Stgo','Rosa','1234','jefe-clave');
 select 'direct insert denied'; insert into public.products(id,company_id,store_id,name,price) values (gen_random_uuid(), public.my_company_id(),'10000000-0000-0000-0000-000000000001','x',1);
 select 'pins hidden', count(*) from information_schema.columns where table_name='staff' and column_name like 'pin%';
 select 'private denied'; select * from private.staff_pins;
 select id staff_id from public.staff \gset
 select 'bad pin', public.staff_login(:'staff_id','0000');
-select 'login', public.staff_login(:'staff_id','1234') ->> 'ok' ok, public.staff_login(:'staff_id','1234') ->> 'role' as role;
-select public.staff_login(:'staff_id','1234') ->> 'token' tok \gset
+select 'login', public.staff_login(:'staff_id','jefe-clave') ->> 'ok' ok, public.staff_login(:'staff_id','1234') ->> 'role' as role;
+select public.staff_login(:'staff_id','jefe-clave') ->> 'token' tok \gset
 select 'sale before shift'; select public.create_sale(:'tok','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','[]','efectivo');
 select public.save_product(:'tok','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Pan','kg','',2400,1300,5,'pan',true,10);
 select public.save_product(:'tok','30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Leche','unid.','',1000,700,5,'leche',true,10);
@@ -40,7 +40,7 @@ select 'lockout'; select public.staff_login('80000000-0000-0000-0000-00000000000
 select 'locked even w/ right pin', public.staff_login('80000000-0000-0000-0000-000000000001','1111');
 -- otra empresa
 set request.jwt.sub = '00000000-0000-0000-0000-0000000000b2';
-select public.create_company('Otra','10000000-0000-0000-0000-000000000002','S2','x','Ana','4321') ;
+select public.create_company('Otra','10000000-0000-0000-0000-000000000002','S2','x','Ana','4321','otra-clave') ;
 select 'other sees', count(*) from public.products;
 select 'other uses rosa token'; select public.add_store(:'tok','90000000-0000-0000-0000-000000000002','S','c');
 reset role;

@@ -3,9 +3,9 @@
 insert into auth.users values ('00000000-0000-0000-0000-0000000000c1');
 set role authenticated;
 set request.jwt.sub = '00000000-0000-0000-0000-0000000000c1';
-select public.create_company('Rosa','10000000-0000-0000-0000-000000000001','Centro','Stgo','Rosa','1234');
+select public.create_company('Rosa','10000000-0000-0000-0000-000000000001','Centro','Stgo','Rosa','1234','jefe-clave');
 select id staff_id from public.staff \gset
-select public.staff_login(:'staff_id','1234') ->> 'token' tok \gset
+select public.staff_login(:'staff_id','jefe-clave') ->> 'token' tok \gset
 select public.save_product(:'tok','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Pan','kg','',2000,1000,5,'pan',true,10,'PAN-001');
 select public.open_shift(:'tok','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',10000);
 select public.save_customer(:'tok','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Juan','',true,5000);
