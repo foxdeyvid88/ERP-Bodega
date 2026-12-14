@@ -11,13 +11,13 @@ npm run dev
 
 Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: PIN de venta: Doña Rosa (jefa) `1234`, Matías (vendedor) `1111`, Camila (vendedora) `2222`; contraseña de jefe: `jefe1234`. Los datos quedan solo en el dispositivo.
 
-## Conectar Supabase
-
-1. Crea un proyecto nuevo y dedicado llamado **Bodega** (región São Paulo).
-2. Ejecuta en orden `supabase/migrations/0001_init.sql` a `0007_jefe_pin_venta.sql` en el editor SQL.
-3. En Authentication desactiva "Confirm email" mientras pruebas (o confirma el correo).
-4. Copia `.env.example` a `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-5. `npm run dev`, crea tu cuenta de dueño y configura tu negocio.
+## Poner en marcha el MVP con Supabase
+1. En el proyecto Supabase abre **SQL Editor**, pega **todo** el archivo `supabase/setup_all.sql` (migraciones 0001 a 0007 juntas) y pulsa **Run**. Debe ser un proyecto nuevo y vacío.
+2. **Authentication → Providers → Email**: desactiva **Confirm email** (para probar sin revisar el correo).
+3. **Project Settings → API**: copia la URL y la clave `anon`/`publishable`.
+4. Local: copia `.env.example` a `.env.local`, completa `VITE_SUPABASE_ANON_KEY` y ejecuta `npm install && npm run dev`.
+   Publicado (Vercel o Netlify): importa el repositorio, agrega las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, comando `npm run build`, carpeta `dist`.
+5. Abre la app → **Crear cuenta** con tu correo → configura tu negocio (nombre, bodega, tu PIN de venta de 4 números y tu contraseña de jefe) → crea vendedores en **Equipo y roles**.
 
 ## Cómo funciona
 
