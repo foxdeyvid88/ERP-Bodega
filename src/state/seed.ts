@@ -2,10 +2,12 @@ import { hashPin, newSalt } from '../lib/pin'
 import { guessIcon } from '../lib/icons'
 import { uid } from '../lib/format'
 import type { Data } from './store'
-import type { Customer, FiadoMovement, Method, Product, Sale, SaleItem, Shift } from '../lib/types'
+import type { Customer, FiadoMovement, Lot, Method, Payable, Product, Purchase, PurchaseItem, Sale, SalePayment, SaleItem, Shift, StockMovement, Supplier } from '../lib/types'
 
 // RNG determinista para que el demo sea estable
 function rng(seed: number) { return () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296) }
+
+const makeSku = (name: string, n: number) => `${name.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()}-${String(n).padStart(3, '0')}`
 
 export async function buildDemo(): Promise<Data> {
   const r = rng(42)
@@ -31,14 +33,14 @@ export async function buildDemo(): Promise<Data> {
   let bc = 78010010001
   for (const st of [centro, norte])
     catalog.forEach(([name, unit, price, cost, stock, min]) => products.push({
-      id: uid(), store_id: st.id, name, unit, barcode: String(bc++), price, cost,
+      id: uid(), store_id: st.id, name, unit, barcode: String(bc++), sku: makeSku(name, products.length + 1), price, cost,
       stock: st === norte ? stock + 4 : stock, min_stock: min, icon: guessIcon(name), active: true,
     }))
 
   const customers: Customer[] = [
-    { id: uid(), store_id: centro.id, name: 'Juan Pérez', phone: '+56981234567', debt: 0, last_notice_at: null, active: true },
+    { id: uid(), store_id: centro.id, name: 'Juan Pérez', phone: '+56981234567', debt: 0, last_notice_at: null, active: true, credit_limit: 60000 },
     { id: uid(), store_id: centro.id, name: 'Sra. Marta Gómez', phone: '+56976543210', debt: 0, last_notice_at: null, active: true },
-    { id: uid(), store_id: centro.id, name: 'Carlos Soto', phone: '+56965432198', debt: 0, last_notice_at: null, active: true },
+    { id: uid(), store_id: centro.id, name: 'Carlos Soto', phone: '+56965432198', debt: 0, last_notice_at: null, active: true, credit_limit: 40000 },
     { id: uid(), store_id: norte.id, name: 'Sra. Elena Vargas', phone: '+56954321098', debt: 0, last_notice_at: null, active: true },
   ]
 
@@ -91,5 +93,31 @@ export async function buildDemo(): Promise<Data> {
     c.debt += s.total
     fiado.push({ id: uid(), store_id: s.store_id, customer_id: c.id, sale_id: s.id, shift_id: s.shift_id, type: 'fiado', method: null, amount: s.total, detail: 'Venta fiada', staff_name: s.staff_name, created_at: s.created_at })
   }
-  return { company, stores: [centro, norte], staff: staff as any, products, customers, shifts, sales, saleItems, fiado, cashMovs: [] }
+  const salePayments: SalePayment[] = sales.map(x => ({ id: uid(), sale_id: x.id, method: x.method as Method, amount: x.total }))
+
+  // Inventario: proveedores, lotes con vencimiento, una orden por llegar y una cuenta por pagar
+  const day = (n: number) => new Date(now + n * 86400000).toISOString()
+  const ymd = (n: number) => day(n).slice(0, 10)
+  const suppliers: Supplier[] = [
+    { id: uid(), name: 'Distribuidora Andes', rut: '76.123.456-7', phone: '+56222334455', email: 'ventas@andes.cl', payment_days: 30, active: true },
+    { id: uid(), name: 'Lácteos del Sur', rut: '77.987.654-3', phone: '+56226667788', email: '', payment_days: 7, active: true },
+  ]
+  const cp = (name: string) => products.find(p => p.store_id === centro.id && p.name === name)!
+  const lots: Lot[] = []
+  const addLot = (p: Product, code: string, qty: number, exp: number | null) =>
+    lots.push({ id: uid(), store_id: p.store_id, product_id: p.id, lot_code: code, expires_on: exp == null ? null : ymd(exp), qty_initial: qty, qty_remaining: qty, received_at: day(-20) })
+  addLot(cp('Leche entera 1 L'), 'L-2211', 6, 5); addLot(cp('Leche entera 1 L'), 'L-2301', 8, 40)
+  addLot(cp('Huevos docena'), 'H-118', 9, 12); addLot(cp('Pan amasado'), 'P-01', 18, 2)
+  const aceite = cp('Aceite 1 L'), cafe = cp('Café tarro 170 g'), cola = cp('Bebida cola 1,5 L')
+  const po: Purchase = { id: uid(), store_id: centro.id, supplier_id: suppliers[0].id, folio: 1, status: 'enviada', expected_on: ymd(1), note: 'Reposición semanal', created_by: 'Doña Rosa', created_at: day(-3) }
+  const purchaseItems: PurchaseItem[] = [
+    { id: uid(), purchase_id: po.id, product_id: cafe.id, qty_ordered: 12, qty_received: 0, unit_cost: 3100 },
+    { id: uid(), purchase_id: po.id, product_id: cola.id, qty_ordered: 24, qty_received: 0, unit_cost: 1320 },
+  ]
+  const payables: Payable[] = [{ id: uid(), store_id: centro.id, supplier_id: suppliers[1].id, purchase_id: null, amount: 48600, due_on: ymd(4), paid_at: null, paid_method: null, created_at: day(-3) }]
+  const stockMovs: StockMovement[] = [
+    { id: uid(), store_id: centro.id, product_id: aceite.id, delta: 12, reason: 'ingreso', note: 'Ingreso inicial', staff_name: 'Doña Rosa', created_at: day(-10), ref: null },
+    { id: uid(), store_id: centro.id, product_id: cola.id, delta: -2, reason: 'merma', note: 'Botellas rotas', staff_name: 'Matías', created_at: day(-4), ref: null },
+  ]
+  return { company, stores: [centro, norte], staff: staff as any, products, customers, shifts, sales, saleItems, salePayments, fiado, cashMovs: [], suppliers, lots, transfers: [], transferItems: [], purchases: [po], purchaseItems, payables, stockMovs }
 }

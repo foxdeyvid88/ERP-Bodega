@@ -40,6 +40,9 @@ h1, h2, h3, .font-display { font-family: Sora, Inter, sans-serif; letter-spacing
 .safe-b { padding-bottom: max(env(safe-area-inset-bottom), 8px); }
 @media print {
   body * { visibility: hidden; }
-  #receipt, #receipt * { visibility: visible; }
+  #receipt, #receipt *, #labels, #labels *, #report, #report * { visibility: visible; }
   #receipt { position: absolute; inset: 0; width: 80mm; }
+  #labels { position: absolute; inset: 0; width: 100%; display: grid !important; }
+  #report { position: absolute; inset: 0; width: 100%; }
+  .no-print { display: none !important; }
 }

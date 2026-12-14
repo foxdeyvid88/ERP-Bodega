@@ -10,7 +10,7 @@ export default {
       colors: {
         midnight: '#101C35', midnightLight: '#18294D',
         electric: '#326BE6', electricDark: '#2552B8', electricSoft: '#E8EFFD',
-        cyan: '#35C6D9',
+        cyan: '#35C6D9', brand: '#906AF3',
         canvas: '#F1F4F8', line: '#E2E8F0', muted: '#5B6B84',
         ok: '#10B981', warn: '#F59E0B', crit: '#DC2626', critSoft: '#FEECEC',
       },

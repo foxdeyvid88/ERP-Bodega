@@ -13,6 +13,15 @@ const MAP: Record<string, string> = {
   pin_invalido: 'El PIN debe tener entre 4 y 6 números.',
   dato_invalido: 'Hay un dato inválido en el formulario.',
   no_existe: 'No se encontró el registro.',
+  pago_invalido: 'Los medios de pago no son válidos.',
+  pago_no_cuadra: 'Los pagos no suman el total de la venta.',
+  descuento_invalido: 'El descuento no es válido.',
+  descuento_no_permitido: 'Un vendedor puede dar hasta 10% de descuento. Pide autorización al jefe.',
+  cupo_excedido: 'El cliente supera su cupo máximo de crédito.',
+  stock_insuficiente: 'No hay stock suficiente en la bodega de origen.',
+  estado_invalido: 'Esa operación ya no se puede hacer en el estado actual.',
+  proveedor_invalido: 'El proveedor no existe o está inactivo.',
+  recepcion_excede: 'Estás recibiendo más de lo pedido.',
   id_en_uso: 'Conflicto de identificador. Intenta de nuevo.',
 }
 export function friendlyError(msg: string): string {

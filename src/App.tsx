@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useApp, selectStaff, selectStore } from './state/store'
-import { BrandMark, Icon, Toaster, Sheet, toast } from './ui/kit'
+import { SyntechLogo, Icon, Toaster, Sheet, toast } from './ui/kit'
+import { ROLE_LABEL } from './lib/types'
+import { isBossRole, visibleNav, bottomIds, type NavId } from './nav'
 import { cloudConfigured } from './lib/supabase'
 import { AuthScreen, Onboarding, PinScreen, StoreSetup } from './pages/Auth'
 import Vender from './pages/Vender'
@@ -8,9 +10,10 @@ import Productos from './pages/Productos'
 import Fiado from './pages/Fiado'
 import Caja from './pages/Caja'
 const Panel = lazy(() => import('./pages/Panel'))
+const Traspasos = lazy(() => import('./pages/Traspasos'))
+const Compras = lazy(() => import('./pages/Compras'))
+const Resumen = lazy(() => import('./pages/Resumen'))
 import Plan from './pages/Plan'
-
-type Tab = 'vender' | 'productos' | 'fiado' | 'caja' | 'panel' | 'plan'
 
 export default function App() {
   const ready = useApp(s => s.ready)
@@ -58,86 +61,103 @@ function Shell() {
   const store = useApp(selectStore)!
   const stores = useApp(s => s.stores)
   const screen = useApp(s => s.screen)
-  const [tab, setTab] = useState<Tab>('vender')
+  const isBoss = isBossRole(staff.role)
+  const [tab, setTab] = useState<NavId>(isBoss ? 'resumen' : 'vender')
   const [menu, setMenu] = useState(false)
-  const isBoss = staff.role !== 'cashier'
-
-  const nav: { id: Tab; label: string; icon: string }[] = [
-    { id: 'vender', label: 'Vender', icon: 'vender' },
-    { id: 'productos', label: 'Productos', icon: 'productos' },
-    { id: 'fiado', label: 'Fiado', icon: 'fiado' },
-    { id: 'caja', label: 'Caja', icon: 'caja' },
-    ...(isBoss ? [{ id: 'panel' as Tab, label: 'Panel', icon: 'panel' }] : []),
-  ]
+  const blocks = visibleNav(staff.role)
+  const all = blocks.flatMap(b => b.items)
+  const bottom = bottomIds(staff.role).map(id => all.find(i => i.id === id)!).filter(Boolean)
   const fullScreenFlow = tab === 'vender' && screen !== 'vender'
-  const cols = nav.length
+  const go = (id: NavId) => { setTab(id); setMenu(false) }
 
   return (
     <div className="h-full overflow-hidden flex flex-col md:flex-row bg-canvas">
       {/* barra lateral (escritorio) */}
-      <aside className="hidden md:flex w-60 shrink-0 flex-col bg-midnight text-white p-4 gap-1">
-        <div className="flex items-center gap-2.5 mb-4 px-1">
-          <BrandMark className="w-9 h-9" />
-          <div className="leading-tight min-w-0"><p className="font-display font-extrabold tracking-tight">Bodega</p><p className="text-[11px] text-white/60 truncate">{store.name}</p></div>
-        </div>
-        {[...nav, ...(isBoss ? [{ id: 'plan' as Tab, label: 'Mi Plan', icon: 'plan' }] : [])].map(n => (
-          <button key={n.id} onClick={() => setTab(n.id)} className={`pressable flex items-center gap-3 px-3 py-3 rounded-xl font-semibold text-[14px] ${tab === n.id ? 'bg-electric text-white shadow-float' : 'text-white/75 hover:bg-white/10'}`}>
-            <Icon name={n.icon} />{n.label}
-          </button>
-        ))}
-        <div className="mt-auto space-y-2">
+      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-black text-white p-4 overflow-y-auto no-scrollbar">
+        <div className="px-2 mb-5"><SyntechLogo className="text-[26px]" /><p className="text-[11px] font-semibold text-white/50 mt-1.5 tracking-wide">BODEGA · {store.name}</p></div>
+        <nav className="flex-1 space-y-4">
+          {blocks.map(b => (
+            <div key={b.title}>
+              <p className="px-3 mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/40">{b.title}</p>
+              {b.items.map(n => (
+                <button key={n.id} onClick={() => go(n.id)} className={`pressable w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-[14px] ${tab === n.id ? 'bg-electric text-white shadow-float' : 'text-white/70 hover:bg-white/10'}`}>
+                  <Icon name={n.icon} className="w-[18px] h-[18px]" />{n.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="mt-4 space-y-2">
           <SyncBadge />
-          <button onClick={() => setMenu(true)} className="pressable w-full flex items-center gap-2 px-3 py-2.5 rounded-2xl bg-white/10 text-[13px] font-bold"><Icon name="user" className="w-4 h-4" />{staff.name}</button>
+          <button onClick={() => setMenu(true)} className="pressable w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 text-[13px] font-bold"><Icon name="user" className="w-4 h-4" /><span className="truncate">{staff.name}</span><span className="ml-auto text-[10px] font-semibold text-brand">{ROLE_LABEL[staff.role]}</span></button>
         </div>
       </aside>
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-        {/* cabecera (móvil) */}
         {!fullScreenFlow && (
           <header className="md:hidden shrink-0 flex items-center justify-between gap-2 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2">
             <button onClick={() => setMenu(true)} className="pressable text-left min-w-0">
-              <p className="text-[13px] font-semibold text-muted flex items-center gap-1 truncate">{store.name}<Icon name="chevron" className="w-4 h-4 shrink-0" /></p>
-              <p className="text-[12px] font-bold text-midnight flex items-center gap-1"><Icon name="user" className="w-3.5 h-3.5" />{staff.name}</p>
+              <SyntechLogo dark={false} className="text-[17px]" />
+              <p className="text-[12px] font-semibold text-muted flex items-center gap-1 truncate mt-0.5">{store.name} · {staff.name}<Icon name="chevron" className="w-3.5 h-3.5 shrink-0" /></p>
             </button>
             <SyncBadge />
           </header>
         )}
 
         <main className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
-          {tab === 'vender' && <Vender />}
-          {tab === 'productos' && <Productos />}
-          {tab === 'fiado' && <Fiado />}
-          {tab === 'caja' && <Caja />}
-          {tab === 'panel' && isBoss && <Suspense fallback={<p className="p-6 text-muted font-bold">Cargando…</p>}><Panel /></Suspense>}
-          {tab === 'plan' && isBoss && <Plan />}
+          <Suspense fallback={<p className="p-6 text-muted font-bold">Cargando…</p>}>
+            {tab === 'resumen' && isBoss && <Resumen go={go} />}
+            {tab === 'vender' && <Vender />}
+            {tab === 'caja' && <Caja />}
+            {tab === 'productos' && <Productos />}
+            {tab === 'traspasos' && <Traspasos />}
+            {tab === 'compras' && isBoss && <Compras />}
+            {tab === 'clientes' && <Fiado />}
+            {tab === 'reportes' && isBoss && <Panel />}
+            {tab === 'bodegas' && isBoss && <Plan section="bodegas" />}
+            {tab === 'equipo' && isBoss && <Plan section="equipo" />}
+          </Suspense>
         </main>
 
-        {/* navegación inferior (móvil) */}
         {!fullScreenFlow && (
-          <nav className={`md:hidden shrink-0 bg-white border-t border-line px-2 pt-2 safe-b grid gap-1`} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-            {nav.map(n => (
-              <button key={n.id} onClick={() => setTab(n.id)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-2xl ${tab === n.id ? 'text-electric bg-electricSoft/70' : 'text-muted'}`}>
-                <Icon name={n.icon} /><span className={`text-[12px] ${tab === n.id ? 'font-extrabold' : 'font-semibold'}`}>{n.label}</span>
+          <nav className="md:hidden shrink-0 bg-white border-t border-line px-2 pt-2 safe-b grid gap-1" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, 1fr)` }}>
+            {bottom.map(n => (
+              <button key={n.id} onClick={() => go(n.id)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl ${tab === n.id ? 'text-electric bg-electricSoft/70' : 'text-muted'}`}>
+                <Icon name={n.icon} /><span className={`text-[11px] ${tab === n.id ? 'font-extrabold' : 'font-semibold'}`}>{n.short ?? n.label}</span>
               </button>
             ))}
+            <button onClick={() => setMenu(true)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl ${!bottom.some(b => b.id === tab) ? 'text-electric bg-electricSoft/70' : 'text-muted'}`}><Icon name="more" /><span className="text-[11px] font-semibold">Más</span></button>
           </nav>
         )}
       </div>
 
       <Sheet open={menu} onClose={() => setMenu(false)}>
-        <h3 className="text-[20px] font-extrabold mb-1">{staff.name}</h3>
-        <p className="text-[13px] text-muted mb-4">{staff.role === 'owner' ? 'Dueño' : staff.role === 'admin' ? 'Administrador' : 'Cajero'} · {store.name}</p>
-        <div className="space-y-2">
-          {isBoss && stores.length > 1 && stores.filter(s => s.active).map(s => (
-            <button key={s.id} onClick={() => { useApp.getState().setDeviceStore(s.id); setMenu(false); toast(`Viendo: ${s.name}`) }}
-              className={`pressable w-full min-h-[54px] px-4 rounded-2xl border-2 flex items-center justify-between text-left ${s.id === store.id ? 'border-electric bg-electricSoft text-electricDark' : 'border-line'}`}>
-              <span><span className="block font-bold text-[14px]">{s.name}</span><span className="block text-[12px] opacity-75">{s.comuna}</span></span>
-              {s.id === store.id && <span className="text-[11px] font-extrabold bg-electric text-white px-2.5 py-0.5 rounded-full">Activa</span>}
-            </button>
+        <div className="flex items-center justify-between mb-3"><div><h3 className="text-[20px] font-extrabold">{staff.name}</h3><p className="text-[13px] text-muted">{ROLE_LABEL[staff.role]} · {store.name}</p></div><SyntechLogo dark={false} className="text-[16px]" /></div>
+        <div className="space-y-3">
+          {blocks.map(b => (
+            <div key={b.title} className="md:hidden">
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted mb-1">{b.title}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {b.items.map(n => <button key={n.id} onClick={() => go(n.id)} className={`pressable min-h-[48px] px-3 rounded-xl border-2 flex items-center gap-2 text-[13px] font-bold text-left ${tab === n.id ? 'border-electric bg-electricSoft text-electricDark' : 'border-line'}`}><Icon name={n.icon} className="w-4 h-4 shrink-0" />{n.label}</button>)}
+              </div>
+            </div>
           ))}
-          {isBoss && <button className="btn-soft w-full md:hidden" onClick={() => { setTab('plan'); setMenu(false) }}><Icon name="plan" />Mi Plan y bodegas</button>}
+          {isBoss && stores.length > 1 && (
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted mb-1">Bodega en este equipo</p>
+              <div className="space-y-2">
+                {stores.filter(s => s.active).map(s => (
+                  <button key={s.id} onClick={() => { useApp.getState().setDeviceStore(s.id); setMenu(false); toast(`Viendo: ${s.name}`) }}
+                    className={`pressable w-full min-h-[50px] px-4 rounded-xl border-2 flex items-center justify-between text-left ${s.id === store.id ? 'border-electric bg-electricSoft text-electricDark' : 'border-line'}`}>
+                    <span><span className="block font-bold text-[14px]">{s.name}</span><span className="block text-[12px] opacity-75">{s.comuna}</span></span>
+                    {s.id === store.id && <span className="text-[11px] font-extrabold bg-electric text-white px-2.5 py-0.5 rounded-full">Activa</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <button className="btn-soft w-full" onClick={() => { useApp.getState().logoutStaff(); setMenu(false) }}><Icon name="swap" />Cambiar de usuario (PIN)</button>
-          <button className="btn-coral w-full" onClick={() => { if (confirm('¿Cerrar sesión en este dispositivo?')) void useApp.getState().signOut() }}><Icon name="logout" />Cerrar sesión</button>
+          <button className="btn-coral w-full" onClick={() => { if (confirm('¿Cerrar sesión en este dispositivo?')) void useApp.getState().signOut() }}><Icon name="logout" />Cerrar sesión del equipo</button>
         </div>
       </Sheet>
     </div>

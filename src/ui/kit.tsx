@@ -3,6 +3,7 @@ import {
   ArrowLeft, ArrowLeftRight, ArrowRight, ChevronUp, Banknote, BookUser, ChartLine, Check, ChevronDown, CloudCheck, CloudOff, Coffee, CreditCard, Croissant,
   CupSoda, Delete, Droplet, Egg, Ellipsis, History, Lock, LogOut, MessageCircle, Milk, Package, PackagePlus, Pencil, Plus, Receipt,
   Repeat, ScanBarcode, Search, ShoppingCart, Store, Trash2, TriangleAlert, User, Wallet, Wheat, X, type LucideIcon,
+  LayoutDashboard, Truck, ClipboardList, Users, Pause, Tag, Download, Percent, Boxes, Building2, FileText, Keyboard, Clock, Play, ShieldCheck, Calculator, TrendingUp,
 } from 'lucide-react'
 
 /* ───────── Toast ───────── */
@@ -69,6 +70,7 @@ const MAP: Record<string, LucideIcon> = {
   search: Search, camera: ScanBarcode, cloud: CloudCheck, cloudOff: CloudOff, chevron: ChevronDown, back: ArrowLeft,
   cash: Banknote, card: CreditCard, transfer: ArrowLeftRight, whatsapp: MessageCircle, backspace: Delete,
   trash: Trash2, edit: Pencil, plus: Plus, boxplus: PackagePlus, history: History, user: User, more: Ellipsis,
+  resumen: LayoutDashboard, truck: Truck, compras: ClipboardList, users: Users, pause: Pause, tag: Tag, download: Download, percent: Percent, boxes: Boxes, building: Building2, file: FileText, keyboard: Keyboard, clock: Clock, play: Play, shield: ShieldCheck, calc: Calculator, trend: TrendingUp,
   logout: LogOut, check: Check, receipt: Receipt, swap: Repeat, lock: Lock, close: X, alert: TriangleAlert, next: ArrowRight, up: ChevronUp,
 }
 export function Icon({ name, className = 'w-5 h-5', stroke = 2 }: { name: string; className?: string; stroke?: number }) {
@@ -76,11 +78,20 @@ export function Icon({ name, className = 'w-5 h-5', stroke = 2 }: { name: string
   return <C className={className} strokeWidth={stroke} aria-hidden />
 }
 
-/** Marca de la app. */
+/** Logo SYNTECH: palabra en negrita con el punto violeta de la marca. `dark` = sobre fondo oscuro. */
+export function SyntechLogo({ className = 'text-[22px]', dark = true }: { className?: string; dark?: boolean }) {
+  return (
+    <span className={`${className} font-sans font-extrabold tracking-[-0.045em] leading-none select-none ${dark ? 'text-white' : 'text-midnight'}`} aria-label="SYNTECH">
+      SYNTECH<span className="text-brand">.</span>
+    </span>
+  )
+}
+
+/** Marca compacta (cuadro negro con la S y el punto), para íconos y espacios chicos. */
 export function BrandMark({ className = 'w-10 h-10' }: { className?: string }) {
   return (
-    <div className={`${className} rounded-xl bg-gradient-to-br from-electric to-cyan text-white flex items-center justify-center shadow-float shrink-0`}>
-      <Store className="w-[55%] h-[55%]" strokeWidth={2.2} aria-hidden />
+    <div className={`${className} rounded-xl bg-black flex items-center justify-center shrink-0 font-sans font-extrabold text-white text-[1.1em] tracking-tighter`} aria-label="SYNTECH">
+      <span style={{ fontSize: '55%' }}>S<span className="text-brand">.</span></span>
     </div>
   )
 }

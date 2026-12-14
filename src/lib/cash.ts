@@ -1,4 +1,11 @@
-import type { CashMovement, FiadoMovement, Sale, Shift } from './types'
+import type { CashMovement, FiadoMovement, Method, Sale, SalePayment, Shift } from './types'
+
+/** Pagos de una venta; si no hay detalle (datos antiguos) se asume un único pago por el total. */
+export function paymentsOf(sale: Sale, all: SalePayment[]): { method: Method; amount: number }[] {
+  const p = all.filter(x => x.sale_id === sale.id)
+  if (p.length) return p
+  return sale.method === 'mixto' ? [] : [{ method: sale.method, amount: sale.total }]
+}
 
 export interface ShiftSummary {
   cashSales: number; cardSales: number; transferSales: number; fiadoSales: number
@@ -7,9 +14,9 @@ export interface ShiftSummary {
 }
 
 /** Resumen de un turno de caja. Efectivo esperado = apertura + ventas en efectivo + abonos en efectivo + ingresos − retiros − gastos. */
-export function summarizeShift(shift: Shift, sales: Sale[], fiado: FiadoMovement[], movs: CashMovement[]): ShiftSummary {
+export function summarizeShift(shift: Shift, sales: Sale[], fiado: FiadoMovement[], movs: CashMovement[], pays: SalePayment[] = []): ShiftSummary {
   const s = sales.filter(x => x.shift_id === shift.id && !x.voided)
-  const sum = (m: string) => s.filter(x => x.method === m).reduce((a, x) => a + x.total, 0)
+  const sum = (m: string) => s.reduce((a, x) => a + paymentsOf(x, pays).filter(p => p.method === m).reduce((b, p) => b + p.amount, 0), 0)
   const cashAbonos = fiado.filter(f => f.shift_id === shift.id && f.type === 'abono' && f.method === 'efectivo').reduce((a, f) => a + f.amount, 0)
   const m = movs.filter(x => x.shift_id === shift.id)
   const tot = (t: string) => m.filter(x => x.type === t).reduce((a, x) => a + x.amount, 0)

@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Bodega',
-        short_name: 'Bodega',
+        name: 'SYNTECH Bodega',
+        short_name: 'SYNTECH Bodega',
         description: 'Punto de venta y ERP para almacenes de barrio',
         lang: 'es-CL',
         theme_color: '#101C35',

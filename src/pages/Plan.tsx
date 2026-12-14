@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useApp } from '../state/store'
 import { Field, Icon, Sheet, toast } from '../ui/kit'
 import { clp } from '../lib/format'
-import { PLAN_PRICE_PER_STORE, type Staff } from '../lib/types'
+import { PLAN_PRICE_PER_STORE, ROLE_LABEL, type Staff } from '../lib/types'
 
-export default function Plan() {
+export default function Plan({ section }: { section: 'bodegas' | 'equipo' }) {
   const company = useApp(s => s.company)
   const stores = useApp(s => s.stores).filter(s => s.active)
   const staff = useApp(s => s.staff).filter(s => s.active)
@@ -13,39 +13,45 @@ export default function Plan() {
   const [addStore, setAddStore] = useState(false)
   const [editStaff, setEditStaff] = useState<Partial<Staff> | null>(null)
 
-  return (
+  if (section === 'bodegas') return (
     <div className="px-5 pt-3 pb-10 max-w-2xl mx-auto">
-      <h1 className="text-[28px] font-extrabold mb-3">Mi Plan</h1>
+      <h1 className="text-[26px] font-extrabold mb-3">Mis bodegas</h1>
       <div className="bodega-card p-4 mb-3 !bg-midnight !border-midnight text-white">
-        <p className="text-[13px] font-semibold text-white/70">{company?.name} · Plan Bodega</p>
-        <p className="text-[34px] font-extrabold leading-tight">{clp(stores.length * PLAN_PRICE_PER_STORE)}<span className="text-[15px] font-bold text-white/70">/mes</span></p>
+        <p className="text-[13px] font-semibold text-white/70">{company?.name} · Plan SYNTECH Bodega</p>
+        <p className="text-[34px] font-extrabold font-display leading-tight">{clp(stores.length * PLAN_PRICE_PER_STORE)}<span className="text-[15px] font-bold text-white/70">/mes</span></p>
         <p className="text-[13px] text-white/70">{stores.length} {stores.length === 1 ? 'bodega activa' : 'bodegas activas'} × {clp(PLAN_PRICE_PER_STORE)}</p>
         <p className="text-[11px] text-white/50 mt-2">Versión de prueba: aún no se cobra ninguna suscripción.</p>
       </div>
-
-      <h2 className="text-[14px] font-extrabold mb-2">Bodegas</h2>
+      <h2 className="text-[14px] font-extrabold mb-2">Facturación por bodega</h2>
       <div className="space-y-2 mb-2">
-        {stores.map(s => <div key={s.id} className="bodega-card p-3.5 flex justify-between items-center"><div><p className="font-bold text-[15px]">{s.name}</p><p className="text-[12px] text-muted">{s.comuna}</p></div><b className="text-[13px] text-electricDark">{clp(PLAN_PRICE_PER_STORE)}/mes</b></div>)}
+        {stores.map(s => <div key={s.id} className="bodega-card p-3.5 flex justify-between items-center"><div><p className="font-bold text-[15px]">{s.name}</p><p className="text-[12px] text-muted">{s.comuna || 'Sin comuna'}</p></div><b className="text-[13px] text-electricDark">{clp(PLAN_PRICE_PER_STORE)}/mes</b></div>)}
+        <div className="flex justify-between px-1 pt-1 text-[14px] font-extrabold"><span>Total mensual</span><span>{clp(stores.length * PLAN_PRICE_PER_STORE)}</span></div>
       </div>
       <button className="btn-primary w-full mb-6" onClick={() => setAddStore(true)}><Icon name="plus" className="w-4 h-4" />Agregar bodega ({clp(PLAN_PRICE_PER_STORE)}/mes)</button>
-
-      <h2 className="text-[14px] font-extrabold mb-2">Equipo y PIN</h2>
-      <div className="space-y-2 mb-2">
-        {staff.map(s => (
-          <button key={s.id} onClick={() => setEditStaff(s)} className="pressable bodega-card w-full p-3.5 flex justify-between items-center text-left">
-            <span><span className="block font-bold text-[15px]">{s.name}</span><span className="block text-[12px] text-muted">{s.role === 'owner' ? 'Dueño' : s.role === 'admin' ? 'Administrador' : 'Cajero'} · {s.store_id ? stores.find(x => x.id === s.store_id)?.name : 'Todas las bodegas'}</span></span>
-            <Icon name="edit" className="w-4 h-4 text-muted" />
-          </button>
-        ))}
-      </div>
-      <button className="btn-soft w-full mb-6" onClick={() => setEditStaff({ role: 'cashier', store_id: stores[0]?.id ?? null })}><Icon name="plus" className="w-4 h-4" />Agregar cajero</button>
-
       <div className="bodega-card p-4 text-[13px] text-muted space-y-1.5">
         <p><b className="text-midnight">Boletas:</b> por ahora cada venta genera un comprobante interno sin validez tributaria. La boleta electrónica del SII se conectará con un proveedor antes de vender a negocios reales.</p>
         <p><b className="text-midnight">Cuenta:</b> {mode === 'demo' ? 'Modo demo (datos solo en este dispositivo)' : email}</p>
       </div>
-
       {addStore && <StoreSheet onClose={() => setAddStore(false)} />}
+    </div>
+  )
+
+  return (
+    <div className="px-5 pt-3 pb-10 max-w-2xl mx-auto">
+      <h1 className="text-[26px] font-extrabold mb-1">Equipo y roles</h1>
+      <p className="text-[13px] text-muted mb-4">Hay dos perfiles. El <b>jefe</b> administra todo: precios, costos, reportes, equipo y bodegas. El <b>vendedor</b> vende, cobra, maneja su caja y fiados. Nadie inicia sesión: cada persona entra con su PIN en el equipo compartido y todo queda a su nombre.</p>
+      <div className="space-y-2 mb-3">
+        {staff.map(s => (
+          <button key={s.id} onClick={() => setEditStaff(s)} className="pressable bodega-card w-full p-3.5 flex justify-between items-center text-left">
+            <span><span className="block font-bold text-[15px]">{s.name}</span><span className="block text-[12px] text-muted">{ROLE_LABEL[s.role]} · {s.store_id ? stores.find(x => x.id === s.store_id)?.name : 'Todas las bodegas'}</span></span>
+            <Icon name="edit" className="w-4 h-4 text-muted" />
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <button className="btn-primary" onClick={() => setEditStaff({ role: 'cashier', store_id: stores[0]?.id ?? null })}><Icon name="plus" className="w-4 h-4" />Vendedor</button>
+        <button className="btn-soft" onClick={() => setEditStaff({ role: 'admin', store_id: null })}><Icon name="plus" className="w-4 h-4" />Jefe</button>
+      </div>
       {editStaff && <StaffSheet init={editStaff} onClose={() => setEditStaff(null)} />}
     </div>
   )
@@ -72,7 +78,7 @@ function StaffSheet({ init, onClose }: { init: Partial<Staff>; onClose: () => vo
   const save = async () => {
     if (!name.trim()) return toast('Escribe el nombre', 'coral')
     if ((isNew || pin) && !/^\d{4}$/.test(pin)) return toast('El PIN debe tener 4 números', 'coral')
-    if (role === 'cashier' && !store) return toast('Elige la bodega del cajero', 'coral')
+    if (role === 'cashier' && !store) return toast('Elige la bodega del vendedor', 'coral')
     const err = await useApp.getState().saveStaff({ id: init.id, name: name.trim(), role, store_id: role === 'cashier' ? store : store || null, pin: pin || undefined })
     if (err) return toast(err, 'coral')
     toast('Guardado'); onClose()
@@ -85,7 +91,7 @@ function StaffSheet({ init, onClose }: { init: Partial<Staff>; onClose: () => vo
         <Field label={isNew ? 'PIN (4 números)' : 'Nuevo PIN (déjalo vacío para no cambiarlo)'}><input className="inp" inputMode="numeric" maxLength={4} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} /></Field>
         {init.role !== 'owner' && (
           <div className="grid grid-cols-2 gap-2.5">
-            <Field label="Rol"><select className="inp" value={role} onChange={e => setRole(e.target.value as Staff['role'])}><option value="cashier">Cajero</option><option value="admin">Administrador</option></select></Field>
+            <Field label="Rol"><select className="inp" value={role} onChange={e => setRole(e.target.value as Staff['role'])}><option value="cashier">Vendedor</option><option value="admin">Jefe</option></select></Field>
             <Field label="Bodega"><select className="inp" value={store} onChange={e => setStore(e.target.value)}>{role === 'admin' && <option value="">Todas</option>}{stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
           </div>
         )}
