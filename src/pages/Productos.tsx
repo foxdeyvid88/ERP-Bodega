@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { daysUntil } from '../lib/alerts'
+import { withPin } from '../ui/PinGate'
+
 import { useApp, selectStaff, selectStore } from '../state/store'
 import { Field, Icon, Sheet, toast } from '../ui/kit'
 import { clp, qtyLabel } from '../lib/format'
@@ -53,8 +55,8 @@ export default function Productos() {
           const low = p.stock > 0 && p.stock <= p.min_stock, out = p.stock <= 0
           return (
             <div key={p.id} className="bodega-card p-3.5 flex items-center gap-3">
-              <span className="shrink-0 w-[72px] text-center font-mono text-[11px] font-semibold text-muted bg-canvas rounded-lg py-2 px-1 break-all">{p.sku || '—'}</span>
               <div className="min-w-0 flex-1">
+                <p className="font-mono text-[11px] font-semibold text-muted truncate">{p.barcode || 'Sin código de barras'}</p>
                 <p className="font-bold text-[15px] truncate">{p.name}</p>
                 <p className="text-[13px] font-semibold text-muted">{clp(p.price)}{boss && p.cost ? ` · costo ${clp(p.cost)} · margen ${Math.round(((p.price - p.cost) / p.price) * 100)}%` : ''}</p>
                 <p className={`text-[13px] font-extrabold ${out ? 'text-[#DC2626]' : low ? 'text-crit' : 'text-electricDark'}`}>{out ? 'Sin stock' : `${qtyLabel(p.stock)} ${p.unit}`}{low ? ' · queda poco' : ''}</p>
@@ -125,8 +127,7 @@ function RestockSheet({ p, onClose }: { p: Product; onClose: () => void }) {
   const save = () => {
     const q = parseFloat(qty.replace(',', '.'))
     if (!q || q <= 0) return toast('Ingresa una cantidad válida', 'coral')
-    useApp.getState().restock(p.id, q, parseInt(cost || '0', 10) || null, note.trim(), lot.trim(), exp || null)
-    toast(`+${qtyLabel(q)} ${p.unit} en ${p.name}`); onClose()
+    withPin(() => { useApp.getState().restock(p.id, q, parseInt(cost || '0', 10) || null, note.trim(), lot.trim(), exp || null); toast(`+${qtyLabel(q)} ${p.unit} en ${p.name}`); onClose() })
   }
   return (
     <Sheet open onClose={onClose}>

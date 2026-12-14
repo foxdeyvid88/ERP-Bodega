@@ -4,7 +4,8 @@ import { SyntechLogo, Icon, Toaster, Sheet, toast } from './ui/kit'
 import { ROLE_LABEL } from './lib/types'
 import { isBossRole, visibleNav, bottomIds, type NavId } from './nav'
 import { cloudConfigured } from './lib/supabase'
-import { AuthScreen, Onboarding, PinScreen, StoreSetup } from './pages/Auth'
+import { AuthScreen, Onboarding, StoreSetup } from './pages/Auth'
+import { PinGateHost, unlockBoss } from './ui/PinGate'
 import Vender from './pages/Vender'
 import Productos from './pages/Productos'
 import Fiado from './pages/Fiado'
@@ -21,7 +22,6 @@ export default function App() {
   const company = useApp(s => s.company)
   const stores = useApp(s => s.stores)
   const deviceStoreId = useApp(s => s.deviceStoreId)
-  const staff = useApp(selectStaff)
   const store = useApp(selectStore)
 
   useEffect(() => {
@@ -37,10 +37,9 @@ export default function App() {
   else if (mode === 'none') body = <AuthScreen cloud={cloudConfigured} />
   else if (!company) body = <Onboarding />
   else if (!store || !stores.some(s => s.id === deviceStoreId)) body = <StoreSetup />
-  else if (!staff) body = <PinScreen />
   else body = <Shell />
 
-  return <>{body}<Toaster /></>
+  return <>{body}<PinGateHost /><Toaster /></>
 }
 
 function SyncBadge() {
@@ -57,7 +56,7 @@ function SyncBadge() {
 }
 
 function Shell() {
-  const staff = useApp(selectStaff)!
+  const staff = useApp(selectStaff)
   const store = useApp(selectStore)!
   const stores = useApp(s => s.stores)
   const screen = useApp(s => s.screen)
@@ -69,6 +68,19 @@ function Shell() {
   const bottom = bottomIds(staff.role).map(id => all.find(i => i.id === id)!).filter(Boolean)
   const fullScreenFlow = tab === 'vender' && screen !== 'vender'
   const go = (id: NavId) => { setTab(id); setMenu(false) }
+  const guest = !staff.id
+  // si se bloquea el modo jefe estando en una pantalla de jefe, vuelve a vender
+  useEffect(() => { setTab(t => (visibleNav(staff.role).some(b => b.items.some(i => i.id === t)) ? t : 'vender')) }, [staff.role])
+  useEffect(() => { if (isBoss) setTab('resumen') }, [isBoss])
+  // bloqueo por inactividad del modo jefe (10 min)
+  useEffect(() => {
+    if (guest) return
+    let last = Date.now()
+    const touch = () => { last = Date.now() }
+    window.addEventListener('pointerdown', touch); window.addEventListener('keydown', touch)
+    const t = setInterval(() => { if (Date.now() - last > 10 * 60_000) { useApp.getState().logoutStaff(); toast('Modo jefe bloqueado por inactividad') } }, 20_000)
+    return () => { window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch); clearInterval(t) }
+  }, [guest])
 
   return (
     <div className="h-full overflow-hidden flex flex-col md:flex-row bg-canvas">
@@ -89,7 +101,7 @@ function Shell() {
         </nav>
         <div className="mt-4 space-y-2">
           <SyncBadge />
-          <button onClick={() => setMenu(true)} className="pressable w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 text-[13px] font-bold"><Icon name="user" className="w-4 h-4" /><span className="truncate">{staff.name}</span><span className="ml-auto text-[10px] font-semibold text-brand">{ROLE_LABEL[staff.role]}</span></button>
+          <button onClick={() => setMenu(true)} className="pressable w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 text-[13px] font-bold"><Icon name="user" className="w-4 h-4" /><span className="truncate">{guest ? 'Modo venta' : staff.name}</span><span className="ml-auto text-[10px] font-semibold text-brand">{guest ? 'Equipo' : ROLE_LABEL[staff.role]}</span></button>
         </div>
       </aside>
 
@@ -98,7 +110,7 @@ function Shell() {
           <header className="md:hidden shrink-0 flex items-center justify-between gap-2 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2">
             <button onClick={() => setMenu(true)} className="pressable text-left min-w-0">
               <SyntechLogo dark={false} className="text-[17px]" />
-              <p className="text-[12px] font-semibold text-muted flex items-center gap-1 truncate mt-0.5">{store.name} · {staff.name}<Icon name="chevron" className="w-3.5 h-3.5 shrink-0" /></p>
+              <p className="text-[12px] font-semibold text-muted flex items-center gap-1 truncate mt-0.5">{store.name} · {guest ? 'Modo venta' : staff.name}<Icon name="chevron" className="w-3.5 h-3.5 shrink-0" /></p>
             </button>
             <SyncBadge />
           </header>
@@ -132,7 +144,7 @@ function Shell() {
       </div>
 
       <Sheet open={menu} onClose={() => setMenu(false)}>
-        <div className="flex items-center justify-between mb-3"><div><h3 className="text-[20px] font-extrabold">{staff.name}</h3><p className="text-[13px] text-muted">{ROLE_LABEL[staff.role]} · {store.name}</p></div><SyntechLogo dark={false} className="text-[16px]" /></div>
+        <div className="flex items-center justify-between mb-3"><div><h3 className="text-[20px] font-extrabold">{guest ? 'Modo venta' : staff.name}</h3><p className="text-[13px] text-muted">{guest ? 'Cada venta pide tu PIN' : ROLE_LABEL[staff.role]} · {store.name}</p></div><SyntechLogo dark={false} className="text-[16px]" /></div>
         <div className="space-y-3">
           {blocks.map(b => (
             <div key={b.title} className="md:hidden">
@@ -156,7 +168,9 @@ function Shell() {
               </div>
             </div>
           )}
-          <button className="btn-soft w-full" onClick={() => { useApp.getState().logoutStaff(); setMenu(false) }}><Icon name="swap" />Cambiar de usuario (PIN)</button>
+          {guest
+            ? <button className="btn-soft w-full" onClick={() => { setMenu(false); unlockBoss() }}><Icon name="shield" />Entrar como jefe (PIN)</button>
+            : <button className="btn-soft w-full" onClick={() => { useApp.getState().logoutStaff(); setMenu(false) }}><Icon name="shield" />Bloquear modo jefe</button>}
           <button className="btn-coral w-full" onClick={() => { if (confirm('¿Cerrar sesión en este dispositivo?')) void useApp.getState().signOut() }}><Icon name="logout" />Cerrar sesión del equipo</button>
         </div>
       </Sheet>

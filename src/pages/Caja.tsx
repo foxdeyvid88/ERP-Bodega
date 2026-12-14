@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp, selectStore } from '../state/store'
 import { Field, Icon, Sheet, toast } from '../ui/kit'
+import { withPin } from '../ui/PinGate'
 import { clp, relTime } from '../lib/format'
 import { summarizeShift } from '../lib/cash'
 
@@ -26,7 +27,7 @@ export default function Caja() {
           <p className="font-extrabold text-[18px]">La caja está cerrada</p>
           <p className="text-[13px] text-muted">Cuenta el efectivo con que parte el turno y ábrela para poder cobrar.</p>
           <Field label="Efectivo inicial en caja"><input className="inp !text-[20px] !font-extrabold" inputMode="numeric" value={openAmt} onChange={e => setOpenAmt(e.target.value.replace(/\D/g, ''))} /></Field>
-          <button className="btn-primary w-full" onClick={() => { act.openShift(parseInt(openAmt || '0', 10)); toast('Caja abierta') }}>Abrir caja</button>
+          <button className="btn-primary w-full" onClick={() => { withPin(() => { act.openShift(parseInt(openAmt || '0', 10)); toast('Caja abierta') }, { title: 'PIN para abrir la caja' }) }}>Abrir caja</button>
         </div>
       ) : sum && (
         <>
@@ -90,7 +91,7 @@ function MovSheet({ type, onClose }: { type: 'retiro' | 'gasto' | 'ingreso'; onC
         <Field label="Monto"><input className="inp !text-[18px] !font-extrabold" inputMode="numeric" autoFocus value={amt} onChange={e => setAmt(e.target.value.replace(/\D/g, ''))} /></Field>
         <Field label={type === 'gasto' ? 'En qué se gastó' : 'Motivo'}><input className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
       </div>
-      <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={() => { const n = parseInt(amt || '0', 10); if (!n) return toast('Ingresa un monto', 'coral'); useApp.getState().addCashMovement(type, n, note.trim()); onClose() }}>Guardar</button></div>
+      <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={() => { const n = parseInt(amt || '0', 10); if (!n) return toast('Ingresa un monto', 'coral'); withPin(() => { useApp.getState().addCashMovement(type, n, note.trim()); onClose() }, { always: true }) }}>Guardar</button></div>
     </Sheet>
   )
 }
@@ -107,7 +108,7 @@ function CloseSheet({ expected, onClose }: { expected: number; onClose: () => vo
         <div className={`rounded-xl px-3.5 py-2.5 flex justify-between ${diff === 0 ? 'bg-electricSoft text-electricDark' : 'bg-critSoft text-crit'}`}><b>{diff === 0 ? 'Cuadra' : diff > 0 ? 'Sobra' : 'Falta'}</b><b>{clp(Math.abs(diff))}</b></div>
         <Field label="Nota (opcional)"><input className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
       </div>
-      <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={() => { useApp.getState().closeShift(n, note.trim()); toast('Caja cerrada'); onClose() }}>Cerrar caja</button></div>
+      <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={() => { withPin(() => { useApp.getState().closeShift(n, note.trim()); toast('Caja cerrada'); onClose() }, { always: true, title: 'PIN para cerrar la caja' }) }}>Cerrar caja</button></div>
     </Sheet>
   )
 }

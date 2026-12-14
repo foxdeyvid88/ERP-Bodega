@@ -1,17 +1,14 @@
 import { useState } from 'react'
 import { useApp } from '../state/store'
-import { SyntechLogo, Icon, PinPad, toast } from '../ui/kit'
-import { ROLE_LABEL } from '../lib/types'
+import { SyntechLogo, toast } from '../ui/kit'
 
-const Logo = () => (
-  <div className="mb-7">
-    <SyntechLogo className="text-[38px]" />
-    <p className="text-[12px] text-white/60 font-semibold mt-2 tracking-[0.18em] uppercase">Bodega · punto de venta</p>
-  </div>
-)
 const Wrap = ({ children }: { children: React.ReactNode }) => (
-  <div className="min-h-full flex items-center justify-center p-5 bg-black">
-    <div className="w-full max-w-sm">{children}</div>
+  <div className="min-h-full bg-canvas flex flex-col overflow-y-auto">
+    <div className="bg-black text-white text-center px-6 pt-[max(env(safe-area-inset-top),56px)] pb-16 rounded-b-[36px]">
+      <SyntechLogo className="text-[40px]" />
+      <p className="text-[12px] text-white/60 font-semibold mt-3 tracking-[0.18em] uppercase">Bodega · punto de venta</p>
+    </div>
+    <div className="w-full max-w-sm mx-auto px-5 -mt-9 pb-10">{children}</div>
   </div>
 )
 
@@ -26,8 +23,7 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
   }
   return (
     <Wrap>
-      <Logo />
-      <div className="bodega-card p-5 space-y-3">
+      <div className="bodega-card p-5 space-y-3 shadow-float">
         {cloud ? (
           <form onSubmit={submit} className="space-y-3">
             <h1 className="text-[20px] font-extrabold">{mode === 'in' ? 'Entrar a tu cuenta' : 'Crear cuenta de la empresa'}</h1>
@@ -42,7 +38,7 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
           <p className="text-[13px] text-muted font-medium">La base de datos en la nube aún no está conectada. Puedes probar todo en modo demo; los datos quedan solo en este dispositivo.</p>
         )}
         <button className={cloud ? 'btn-soft w-full' : 'btn-primary w-full'} onClick={() => void useApp.getState().startDemo()}>Probar en modo demo</button>
-        <p className="text-[11px] text-muted text-center">Demo: Doña Rosa (jefa) PIN 1234 · Matías (vendedor) 1111 · Camila (vendedora) 2222</p>
+        <p className="text-[11px] text-muted text-center">En el demo, al cobrar se pide un PIN: Doña Rosa (jefa) 1234 · Matías (vendedor) 1111 · Camila (vendedora) 2222</p>
       </div>
     </Wrap>
   )
@@ -59,7 +55,6 @@ export function Onboarding() {
   }
   return (
     <Wrap>
-      <Logo />
       <form onSubmit={submit} className="bodega-card p-5 space-y-3">
         <h1 className="text-[20px] font-extrabold">Configura tu negocio</h1>
         <div><label className="lbl">Nombre del negocio</label><input className="inp" required value={f.company} onChange={upd('company')} placeholder="Ej: Almacén Doña Rosa" /></div>
@@ -84,7 +79,6 @@ export function StoreSetup() {
   const loading = stores.length === 0
   return (
     <Wrap>
-      <Logo />
       <div className="bodega-card p-5 space-y-2">
         <h1 className="text-[20px] font-extrabold">¿En qué bodega está este equipo?</h1>
         {loading && <p className="text-[13px] text-muted">Descargando datos…</p>}
@@ -93,55 +87,6 @@ export function StoreSetup() {
             <span className="block font-bold text-[14px]">{s.name}</span><span className="block text-[12px] text-muted">{s.comuna}</span>
           </button>
         ))}
-      </div>
-    </Wrap>
-  )
-}
-
-export function PinScreen() {
-  const staff = useApp(s => s.staff)
-  const store = useApp(s => s.stores.find(x => x.id === s.deviceStoreId))
-  const [pick, setPick] = useState<string | null>(null); const [pin, setPin] = useState(''); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false)
-  const list = staff.filter(s => s.active && (s.store_id === null || s.store_id === store?.id))
-  const sel = list.find(s => s.id === pick)
-
-  const enter = async (value: string) => {
-    if (!sel || busy) return
-    setBusy(true)
-    const msg = await useApp.getState().loginStaff(sel.id, value)
-    setBusy(false)
-    if (msg) { setErr(msg); setPin(''); navigator.vibrate?.(120) }
-  }
-  const onPin = (v: string) => { setErr(null); setPin(v); if (v.length === 4) void enter(v) }
-
-  return (
-    <Wrap>
-      <Logo />
-      <div className="bodega-card p-5">
-        <p className="text-[12px] font-bold text-muted">{store?.name}</p>
-        {!sel ? (
-          <>
-            <h1 className="text-[20px] font-extrabold mb-3">¿Quién va a vender? Elige tu nombre</h1>
-            <div className="space-y-2">
-              {list.map(s => (
-                <button key={s.id} className="pressable w-full min-h-[56px] px-4 rounded-2xl border-2 border-line flex items-center gap-3 text-left" onClick={() => { setPick(s.id); setPin(''); setErr(null) }}>
-                  <span className="w-9 h-9 rounded-full bg-electricSoft text-electricDark font-extrabold flex items-center justify-center">{s.name[0]}</span>
-                  <span><span className="block font-bold text-[15px]">{s.name}</span><span className="block text-[12px] text-muted">{ROLE_LABEL[s.role]}</span></span>
-                </button>
-              ))}
-              {list.length === 0 && <p className="text-[13px] text-muted">No hay usuarios activos para esta bodega.</p>}
-            </div>
-            <button className="mt-4 text-[13px] font-bold text-muted" onClick={() => void useApp.getState().signOut()}>Cerrar sesión del dispositivo</button>
-          </>
-        ) : (
-          <>
-            <button className="text-[13px] font-bold text-muted flex items-center gap-1 mb-2" onClick={() => setPick(null)}><Icon name="back" className="w-4 h-4" />Cambiar usuario</button>
-            <h1 className="text-[20px] font-extrabold">Hola, {sel.name}</h1>
-            <p className={`text-[13px] font-semibold mb-3 ${err ? 'text-crit' : 'text-muted'}`}>{err ?? 'Ingresa tu PIN de 4 números'}</p>
-            <div className="flex justify-center gap-3 mb-4">{[0, 1, 2, 3].map(i => <span key={i} className={`w-4 h-4 rounded-full ${i < pin.length ? 'bg-electric' : 'bg-[#CBD5E1]'}`} />)}</div>
-            <PinPad value={pin} onChange={onPin} />
-          </>
-        )}
       </div>
     </Wrap>
   )
