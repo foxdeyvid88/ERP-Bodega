@@ -14,32 +14,41 @@ const Wrap = ({ children }: { children: React.ReactNode }) => (
 
 export function AuthScreen({ cloud }: { cloud: boolean }) {
   const [mode, setMode] = useState<'in' | 'up'>('in')
-  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false)
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [show, setShow] = useState(false)
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true)
+    e.preventDefault()
+    // Sin base de datos conectada, el formulario entra al modo de prueba (los datos quedan solo en este equipo).
+    if (!cloud) return void useApp.getState().startDemo()
+    setBusy(true)
     const err = mode === 'in' ? await useApp.getState().signIn(email.trim(), pw) : await useApp.getState().signUp(email.trim(), pw)
     setBusy(false)
     if (err) toast(err, 'coral')
   }
   return (
     <Wrap>
-      <div className="bodega-card p-5 space-y-3 shadow-float">
+      <form onSubmit={submit} className="bodega-card p-5 space-y-3.5 shadow-float">
+        <div>
+          <h1 className="text-[22px] font-extrabold">{mode === 'in' ? 'Inicia sesión' : 'Crea la cuenta de tu empresa'}</h1>
+          <p className="text-[13px] text-muted font-medium">{mode === 'in' ? 'Entra con el correo del negocio. Después cada persona se identifica con su PIN.' : 'Esta cuenta es del jefe. Luego creas a tus vendedores con su PIN.'}</p>
+        </div>
+        <div><label className="lbl">Correo</label><input className="inp" type="email" autoComplete="email" required={cloud} placeholder="jefe@minegocio.cl" value={email} onChange={e => setEmail(e.target.value)} /></div>
+        <div>
+          <label className="lbl">Contraseña</label>
+          <div className="relative">
+            <input className="inp !pr-20" type={show ? 'text' : 'password'} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={cloud ? 6 : undefined} required={cloud} value={pw} onChange={e => setPw(e.target.value)} />
+            <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-electricDark">{show ? 'Ocultar' : 'Mostrar'}</button>
+          </div>
+        </div>
+        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Un momento…' : mode === 'in' ? 'Entrar' : 'Crear cuenta'}</button>
         {cloud ? (
-          <form onSubmit={submit} className="space-y-3">
-            <h1 className="text-[20px] font-extrabold">{mode === 'in' ? 'Entrar a tu cuenta' : 'Crear cuenta de la empresa'}</h1>
-            <div><label className="lbl">Correo</label><input className="inp" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
-            <div><label className="lbl">Contraseña</label><input className="inp" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={6} required value={pw} onChange={e => setPw(e.target.value)} /></div>
-            <button className="btn-primary w-full" disabled={busy}>{busy ? 'Un momento…' : mode === 'in' ? 'Entrar' : 'Crear cuenta'}</button>
-            <button type="button" className="w-full text-[13px] font-bold text-electricDark" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
-              {mode === 'in' ? '¿Primera vez? Crear cuenta' : 'Ya tengo cuenta'}
-            </button>
-          </form>
+          <button type="button" className="w-full text-[13px] font-bold text-electricDark" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
+            {mode === 'in' ? '¿Primera vez? Crear cuenta' : 'Ya tengo cuenta'}
+          </button>
         ) : (
-          <p className="text-[13px] text-muted font-medium">La base de datos en la nube aún no está conectada. Puedes probar todo en modo demo; los datos quedan solo en este dispositivo.</p>
+          <p className="text-[12px] text-muted text-center font-medium">Modo de prueba: la base de datos aún no está conectada, así que entra con cualquier correo y contraseña (o déjalos vacíos). Los datos quedan solo en este equipo.</p>
         )}
-        <button className={cloud ? 'btn-soft w-full' : 'btn-primary w-full'} onClick={() => void useApp.getState().startDemo()}>Probar en modo demo</button>
-        <p className="text-[11px] text-muted text-center">En el demo, al cobrar se pide un PIN: Doña Rosa (jefa) 1234 · Matías (vendedor) 1111 · Camila (vendedora) 2222</p>
-      </div>
+        <p className="text-[11px] text-muted text-center">PIN del demo: Doña Rosa (jefa) 1234 · Matías (vendedor) 1111 · Camila (vendedora) 2222</p>
+      </form>
     </Wrap>
   )
 }
@@ -80,13 +89,14 @@ export function StoreSetup() {
   return (
     <Wrap>
       <div className="bodega-card p-5 space-y-2">
-        <h1 className="text-[20px] font-extrabold">¿En qué bodega está este equipo?</h1>
+        <div><h1 className="text-[20px] font-extrabold">¿A qué bodega quieres ingresar?</h1><p className="text-[13px] text-muted font-medium">Elige dónde vas a trabajar con este equipo.</p></div>
         {loading && <p className="text-[13px] text-muted">Descargando datos…</p>}
         {stores.map(s => (
           <button key={s.id} className="pressable w-full min-h-[54px] px-4 rounded-2xl border-2 border-line text-left" onClick={() => useApp.getState().setDeviceStore(s.id)}>
             <span className="block font-bold text-[14px]">{s.name}</span><span className="block text-[12px] text-muted">{s.comuna}</span>
           </button>
         ))}
+        <button type="button" className="w-full pt-2 text-[13px] font-bold text-muted" onClick={() => void useApp.getState().signOut()}>Salir de la cuenta</button>
       </div>
     </Wrap>
   )
