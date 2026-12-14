@@ -23,3 +23,16 @@ describe('analytics', () => {
     expect(topProducts(sales, items)[0].name).toBe('Pan')
   })
 })
+
+import { productPerformance, stagnant, toCsv } from './analytics'
+import type { Product } from './types'
+describe('rentabilidad', () => {
+  const prods = [{ id: 'p1', name: 'Pan', active: true, stock: 4 }, { id: 'p2', name: 'Sal', active: true, stock: 9 }] as Product[]
+  const its = [{ sale_id: 'a', product_id: 'p1', name: 'Pan', qty: 2, price: 1500, cost: 1000 }] as SaleItem[]
+  it('margen, rotación y estancados', () => {
+    const perf = productPerformance(sales.slice(0, 1), its, prods)
+    expect(perf[0]).toMatchObject({ qty: 2, revenue: 3000, profit: 1000, marginPct: 33, rotation: 0.5 })
+    expect(stagnant(perf).map(p => p.name)).toEqual(['Sal'])
+  })
+  it('csv para Excel', () => { expect(toCsv([['a;b', 'c"d'], [1, 2]])).toBe('﻿"a;b";"c""d"\r\n1;2') })
+})

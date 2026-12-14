@@ -1,4 +1,5 @@
-import type { Customer, Product, Sale, SaleItem, Shift } from './types'
+import type { Customer, Product, Sale, SaleItem, SalePayment, Shift } from './types'
+import { paymentsOf } from './cash'
 
 export type Range = 'hoy' | '7d' | '30d'
 
@@ -22,14 +23,14 @@ export function statsByStore(sales: Sale[], items: SaleItem[], storeIds: string[
   return storeIds.map(storeId => {
     const ss = sales.filter(s => s.store_id === storeId)
     const total = ss.reduce((a, s) => a + s.total, 0)
-    const margin = ss.reduce((a, s) => a + (byId.get(s.id) ?? []).reduce((b, i) => b + (i.price - i.cost) * i.qty, 0), 0)
+    const margin = ss.reduce((a, s) => a + (byId.get(s.id) ?? []).reduce((b, i) => b + (i.price - i.cost) * i.qty, 0) - (s.discount ?? 0), 0)
     return { storeId, total, count: ss.length, margin, ticket: ss.length ? Math.round(total / ss.length) : 0 }
   })
 }
 
-export function byMethod(sales: Sale[]) {
+export function byMethod(sales: Sale[], pays: SalePayment[] = []) {
   const r = { efectivo: 0, tarjeta: 0, transferencia: 0, fiado: 0 }
-  for (const s of sales) r[s.method] += s.total
+  for (const s of sales) for (const p of paymentsOf(s, pays)) r[p.method] += p.amount
   return r
 }
 
@@ -70,3 +71,29 @@ export const fiadoByStore = (customers: Customer[], storeIds: string[]) =>
 export const closedShiftsWithDiff = (shifts: Shift[], storeIds: string[]) =>
   shifts.filter(s => s.closed_at && storeIds.includes(s.store_id) && s.counted_cash != null && s.expected_cash != null)
     .sort((a, b) => (b.closed_at! > a.closed_at! ? 1 : -1))
+
+export interface ProductPerf { id: string; name: string; sku: string; qty: number; revenue: number; cost: number; profit: number; marginPct: number; stock: number; rotation: number | null }
+
+/** Rentabilidad y rotación por producto en las ventas dadas. Rotación = unidades vendidas / stock actual (veces que se vendió lo que hay hoy). */
+export function productPerformance(sales: Sale[], items: SaleItem[], products: Product[]): ProductPerf[] {
+  const ids = new Set(sales.map(s => s.id))
+  const agg = new Map<string, { qty: number; revenue: number; cost: number }>()
+  for (const i of items) {
+    if (!ids.has(i.sale_id) || !i.product_id) continue
+    const o = agg.get(i.product_id) ?? { qty: 0, revenue: 0, cost: 0 }
+    o.qty += i.qty; o.revenue += i.price * i.qty; o.cost += i.cost * i.qty; agg.set(i.product_id, o)
+  }
+  return products.filter(p => p.active).map(p => {
+    const a = agg.get(p.id) ?? { qty: 0, revenue: 0, cost: 0 }
+    const profit = a.revenue - a.cost
+    return { id: p.id, name: p.name, sku: p.sku ?? '', qty: a.qty, revenue: a.revenue, cost: a.cost, profit, marginPct: a.revenue ? Math.round((profit / a.revenue) * 100) : 0, stock: p.stock, rotation: p.stock > 0 ? Math.round((a.qty / p.stock) * 100) / 100 : null }
+  })
+}
+/** Productos con stock que no se vendieron nada en el período. */
+export const stagnant = (perf: ProductPerf[]) => perf.filter(p => p.stock > 0 && p.qty === 0).sort((a, b) => b.stock - a.stock)
+
+/** CSV que abre bien en Excel en español (separador «;» y BOM UTF-8). */
+export function toCsv(rows: (string | number)[][]): string {
+  const esc = (v: string | number) => { const t = String(v); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t }
+  return '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n')
+}

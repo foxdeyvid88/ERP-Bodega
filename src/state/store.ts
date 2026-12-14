@@ -8,8 +8,9 @@ import { guessIcon } from '../lib/icons'
 import { summarizeShift } from '../lib/cash'
 import { buildDemo } from './seed'
 import type {
-  CartLine, CashMovement, Company, Customer, FiadoMovement, Method, Product, Role, Sale, SaleItem, Shift, Staff, Store,
+  CartLine, CashMovement, Company, Customer, Discount, FiadoMovement, HeldSale, Method, Product, Role, Sale, SaleItem, SalePayment, Shift, Staff, Store,
 } from '../lib/types'
+import { checkPayments, discountAmount, maxDiscount, priceLines, subtotalOf, type Pay } from '../lib/pos'
 
 export interface Data {
   company: Company | null
@@ -20,12 +21,13 @@ export interface Data {
   shifts: Shift[]
   sales: Sale[]
   saleItems: SaleItem[]
+  salePayments: SalePayment[]
   fiado: FiadoMovement[]
   cashMovs: CashMovement[]
 }
 const emptyData = (): Data => ({
   company: null, stores: [], staff: [], products: [], customers: [], shifts: [],
-  sales: [], saleItems: [], fiado: [], cashMovs: [],
+  sales: [], saleItems: [], salePayments: [], fiado: [], cashMovs: [],
 })
 
 /** Operación pendiente de enviar: una llamada a una función del servidor (RPC). El servidor valida todo; el cliente no escribe tablas. */
@@ -35,7 +37,7 @@ type NewOp = { rpc: string; args: Record<string, any> }
 export type Mode = 'none' | 'demo' | 'cloud'
 export type Screen = 'vender' | 'cobrar' | 'lista'
 
-interface Persisted extends Data { outbox: Op[]; deviceStoreId: string | null; mode: Mode; staffId?: string | null; token?: string | null; tokenExp?: string | null }
+interface Persisted extends Data { held?: HeldSale[]; outbox: Op[]; deviceStoreId: string | null; mode: Mode; staffId?: string | null; token?: string | null; tokenExp?: string | null }
 
 interface AppState extends Data {
   ready: boolean
@@ -52,6 +54,8 @@ interface AppState extends Data {
   token: string | null // token de turno entregado por el servidor al verificar el PIN
   tokenExp: string | null
   cart: CartLine[]
+  discount: Discount
+  held: HeldSale[]
   screen: Screen
   lastSaleId: string | null
 
@@ -76,11 +80,16 @@ interface AppState extends Data {
   // carrito
   setScreen(s: Screen): void
   addToCart(productId: string): void
-  setCartQty(productId: string, qty: number): void
+  addFreeLine(name: string, price: number): void
+  setCartQty(key: string, qty: number): void
   clearCart(): void
+  setDiscount(d: Discount): void
+  holdCart(label: string): void
+  resumeHeld(id: string): void
+  deleteHeld(id: string): void
 
   // ventas
-  confirmSale(a: { method: Method; cashReceived?: number | null; customerId?: string | null }): Sale | { error: string }
+  confirmSale(a: { payments: Pay[]; cashReceived?: number | null; customerId?: string | null }): Sale | { error: string }
   voidSale(id: string): void
 
   // productos
@@ -105,7 +114,7 @@ interface AppState extends Data {
   deactivateStaff(id: string): Promise<string | null>
 }
 
-const DATA_KEYS: (keyof Data)[] = ['company', 'stores', 'staff', 'products', 'customers', 'shifts', 'sales', 'saleItems', 'fiado', 'cashMovs']
+const DATA_KEYS: (keyof Data)[] = ['company', 'stores', 'staff', 'products', 'customers', 'shifts', 'sales', 'saleItems', 'salePayments', 'fiado', 'cashMovs']
 const KEEP_DAYS = 60
 
 const storageKey = (mode: Mode, userId: string | null) => (mode === 'demo' ? 'bodega:demo' : `bodega:cloud:${userId}`)
@@ -131,7 +140,7 @@ export const useApp = create<AppState>((set, get) => {
   const staffName = () => currentStaff()?.name ?? ''
   const productRpc = (p: Product, initialStock = 0): NewOp => ({ rpc: 'save_product', args: {
     p_id: p.id, p_store_id: p.store_id, p_name: p.name, p_unit: p.unit, p_barcode: p.barcode || null, p_price: p.price, p_cost: p.cost,
-    p_min_stock: p.min_stock, p_icon: p.icon, p_active: p.active, p_initial_stock: initialStock,
+    p_min_stock: p.min_stock, p_icon: p.icon, p_active: p.active, p_initial_stock: initialStock, p_sku: p.sku || null,
   } })
   const openShiftFor = (storeId: string | null) =>
     get().shifts.find(s => s.store_id === storeId && !s.closed_at) ?? null
@@ -141,7 +150,7 @@ export const useApp = create<AppState>((set, get) => {
     ready: false, mode: 'none', userEmail: null, userId: null,
     online: typeof navigator === 'undefined' ? true : navigator.onLine,
     syncing: false, syncError: null, lastSyncAt: null, outbox: [], deviceStoreId: null,
-    staffId: null, token: null, tokenExp: null, cart: [], screen: 'vender', lastSaleId: null,
+    staffId: null, token: null, tokenExp: null, cart: [], discount: { kind: 'none' }, held: [], screen: 'vender', lastSaleId: null,
 
     /* ───────── sesión ───────── */
     async init() {
@@ -152,7 +161,7 @@ export const useApp = create<AppState>((set, get) => {
         if (u) {
           const snap = await idbGet<Persisted>(storageKey('cloud', u.id))
           const live = snap?.token && snap.tokenExp && new Date(snap.tokenExp).getTime() > Date.now()
-          set({ ...(snap ?? emptyData()), outbox: snap?.outbox ?? [], deviceStoreId: snap?.deviceStoreId ?? null, mode: 'cloud', userId: u.id, userEmail: u.email ?? null, ready: true,
+          set({ ...(snap ?? emptyData()), held: snap?.held ?? [], outbox: snap?.outbox ?? [], deviceStoreId: snap?.deviceStoreId ?? null, mode: 'cloud', userId: u.id, userEmail: u.email ?? null, ready: true,
             staffId: live ? snap!.staffId ?? null : null, token: live ? snap!.token ?? null : null, tokenExp: live ? snap!.tokenExp ?? null : null })
           void get().pull()
           return
@@ -160,7 +169,7 @@ export const useApp = create<AppState>((set, get) => {
       }
       if (savedMode === 'demo') {
         const snap = await idbGet<Persisted>(storageKey('demo', null))
-        if (snap) { set({ ...snap, mode: 'demo', ready: true, staffId: null, token: null, tokenExp: null }); return }
+        if (snap) { set({ ...snap, held: snap.held ?? [], salePayments: snap.salePayments ?? [], mode: 'demo', ready: true, staffId: null, token: null, tokenExp: null }); return }
       }
       set({ ready: true, mode: 'none' })
     },
@@ -249,21 +258,22 @@ export const useApp = create<AppState>((set, get) => {
         const [companies, stores, staff, products, customers, shifts, sales, fiado, cashMovs] = await Promise.all([
           all<Company>('companies'), all<Store>('stores'), all<Staff>('staff'), all<Product>('products'), all<Customer>('customers'),
           all<Shift>('shifts', q => q.gte('opened_at', since).order('opened_at', { ascending: false })),
-          all<any>('sales', q => q.gte('created_at', since).select('*, sale_items(*)').order('created_at', { ascending: false })),
+          all<any>('sales', q => q.gte('created_at', since).select('*, sale_items(*), sale_payments(*)').order('created_at', { ascending: false })),
           all<FiadoMovement>('fiado_movements', q => q.order('created_at', { ascending: false })),
           all<CashMovement>('cash_movements', q => q.gte('created_at', since)),
         ])
         if (get().outbox.length) return // cambió mientras bajaba: no pisar datos locales
         const num = (v: any) => Number(v)
-        const saleItems: SaleItem[] = []
-        const salesClean: Sale[] = sales.map(({ sale_items, ...s }: any) => {
+        const saleItems: SaleItem[] = [], salePayments: SalePayment[] = []
+        const salesClean: Sale[] = sales.map(({ sale_items, sale_payments, ...s }: any) => {
           for (const i of sale_items ?? []) saleItems.push({ ...i, qty: num(i.qty) })
+          for (const p of sale_payments ?? []) salePayments.push(p)
           return s
         })
         set({
-          company: companies[0] ?? null, stores, staff, customers: customers.map(c => ({ ...c, debt: num(c.debt) })),
-          products: products.map(p => ({ ...p, stock: num(p.stock), min_stock: num(p.min_stock), barcode: p.barcode ?? '' })),
-          shifts, sales: salesClean, saleItems, fiado, cashMovs, lastSyncAt: nowIso(), syncError: null,
+          company: companies[0] ?? null, stores, staff, customers: customers.map(c => ({ ...c, debt: num(c.debt), credit_limit: c.credit_limit == null ? null : num(c.credit_limit) })),
+          products: products.map(p => ({ ...p, stock: num(p.stock), min_stock: num(p.min_stock), barcode: p.barcode ?? '', sku: p.sku ?? '' })),
+          shifts, sales: salesClean, saleItems, salePayments, fiado, cashMovs, lastSyncAt: nowIso(), syncError: null,
         })
       } catch (e: any) {
         set({ syncError: e?.message ?? 'No se pudo sincronizar' })
@@ -301,49 +311,79 @@ export const useApp = create<AppState>((set, get) => {
     addToCart(productId) {
       set(s => {
         const ex = s.cart.find(c => c.productId === productId)
-        return { cart: ex ? s.cart.map(c => c.productId === productId ? { ...c, qty: c.qty + 1 } : c) : [...s.cart, { productId, qty: 1 }] }
+        return { cart: ex ? s.cart.map(c => c.key === ex.key ? { ...c, qty: c.qty + 1 } : c) : [...s.cart, { key: productId, productId, qty: 1 }] }
       })
     },
-    setCartQty(productId, qty) {
-      set(s => ({ cart: qty <= 0 ? s.cart.filter(c => c.productId !== productId) : s.cart.map(c => c.productId === productId ? { ...c, qty } : c) }))
+    addFreeLine(name, price) {
+      if (!(price > 0)) return
+      set(s => ({ cart: [...s.cart, { key: uid(), qty: 1, free: { name: name.trim() || 'Monto libre', price: Math.round(price) } }] }))
     },
-    clearCart() { set({ cart: [] }) },
+    setCartQty(key, qty) {
+      set(s => ({ cart: qty <= 0 ? s.cart.filter(c => c.key !== key) : s.cart.map(c => c.key === key ? { ...c, qty } : c) }))
+    },
+    clearCart() { set({ cart: [], discount: { kind: 'none' } }) },
+    setDiscount(discount) { set({ discount }) },
+    holdCart(label) {
+      const { cart, discount, deviceStoreId } = get()
+      if (!cart.length || !deviceStoreId) return
+      const h: HeldSale = { id: uid(), storeId: deviceStoreId, label: label.trim() || `Espera ${get().held.filter(x => x.storeId === deviceStoreId).length + 1}`, lines: cart, discount, at: nowIso() }
+      set(s => ({ held: [...s.held, h], cart: [], discount: { kind: 'none' } }))
+    },
+    resumeHeld(id) {
+      const h = get().held.find(x => x.id === id)
+      if (!h) return
+      // si había algo en el carrito, pasa a espera para no perderlo
+      if (get().cart.length) get().holdCart('')
+      set(s => ({ cart: h.lines, discount: h.discount, held: s.held.filter(x => x.id !== id) }))
+    },
+    deleteHeld(id) { set(s => ({ held: s.held.filter(x => x.id !== id) })) },
 
     /* ───────── ventas ───────── */
-    confirmSale({ method, cashReceived = null, customerId = null }) {
-      const { cart, products, deviceStoreId } = get()
+    confirmSale({ payments, cashReceived = null, customerId = null }) {
+      const { cart, products, deviceStoreId, discount } = get()
       const shift = openShiftFor(deviceStoreId)
       if (!deviceStoreId) return { error: 'Falta elegir la bodega.' }
       if (!shift) return { error: 'Abre la caja antes de vender.' }
       if (!cart.length) return { error: 'El carrito está vacío.' }
-      if (method === 'fiado' && !customerId) return { error: 'Elige un cliente para el fiado.' }
-      const lines = cart.map(l => ({ l, p: products.find(p => p.id === l.productId)! })).filter(x => x.p)
-      const total = lines.reduce((a, x) => a + x.p.price * x.l.qty, 0)
-      if (method === 'fiado') {
-        const c = get().customers.find(c => c.id === customerId)
-        if (!c) return { error: 'Cliente no encontrado.' }
+      const priced = priceLines(cart, products)
+      const sub = subtotalOf(priced)
+      const disc = discountAmount(sub, discount)
+      const role = currentStaff()?.role ?? 'cashier'
+      if (disc > maxDiscount(role, sub)) return { error: role === 'cashier' ? 'Un vendedor puede dar hasta 10% de descuento.' : 'El descuento no es válido.' }
+      const total = sub - disc
+      if (total <= 0) return { error: 'El total debe ser mayor a 0.' }
+      const err = checkPayments(payments, total, cashReceived, Boolean(customerId))
+      if (err) return { error: err }
+      const fiadoAmt = payments.find(p => p.method === 'fiado')?.amount ?? 0
+      if (fiadoAmt > 0) {
+        const cu = get().customers.find(c => c.id === customerId)
+        if (!cu) return { error: 'Cliente no encontrado.' }
+        if (cu.credit_limit != null && cu.debt + fiadoAmt > cu.credit_limit) return { error: `Supera el cupo de ${cu.name} (cupo ${cu.credit_limit}, debe ${cu.debt}).` }
       }
+      const hasCash = payments.some(p => p.method === 'efectivo')
       const sale: Sale = {
         id: uid(), store_id: deviceStoreId, shift_id: shift.id, staff_id: get().staffId, staff_name: staffName(),
-        customer_id: method === 'fiado' ? customerId : null, method, total,
-        cash_received: method === 'efectivo' ? cashReceived : null, voided: false, created_at: nowIso(),
+        customer_id: fiadoAmt > 0 ? customerId : null, method: payments.length === 1 ? payments[0].method : 'mixto', total,
+        subtotal: sub, discount: disc, cash_received: hasCash ? cashReceived : null, voided: false, created_at: nowIso(),
       }
-      const items: SaleItem[] = lines.map(({ l, p }) => ({ id: uid(), sale_id: sale.id, product_id: p.id, name: p.name, qty: l.qty, price: p.price, cost: p.cost }))
-      const mov: FiadoMovement | null = method === 'fiado' ? {
+      const items: SaleItem[] = priced.map(x => ({ id: uid(), sale_id: sale.id, product_id: x.line.productId ?? null, name: x.name, qty: x.line.qty, price: x.price, cost: x.cost }))
+      const pays: SalePayment[] = payments.map(p => ({ id: uid(), sale_id: sale.id, method: p.method, amount: p.amount }))
+      const mov: FiadoMovement | null = fiadoAmt > 0 ? {
         id: uid(), store_id: deviceStoreId, customer_id: customerId!, sale_id: sale.id, shift_id: shift.id, type: 'fiado', method: null,
-        amount: total, detail: items.map(i => i.name).join(', '), staff_name: staffName(), created_at: sale.created_at,
+        amount: fiadoAmt, detail: items.map(i => i.name).join(', ').slice(0, 200), staff_name: staffName(), created_at: sale.created_at,
       } : null
       set(s => ({
-        sales: [...s.sales, sale], saleItems: [...s.saleItems, ...items],
-        products: s.products.map(p => { const l = lines.find(x => x.p.id === p.id); return l ? { ...p, stock: p.stock - l.l.qty } : p }),
+        sales: [...s.sales, sale], saleItems: [...s.saleItems, ...items], salePayments: [...s.salePayments, ...pays],
+        products: s.products.map(p => { const l = priced.find(x => x.line.productId === p.id); return l ? { ...p, stock: p.stock - l.line.qty } : p }),
         fiado: mov ? [...s.fiado, mov] : s.fiado,
-        customers: mov ? s.customers.map(c => c.id === customerId ? { ...c, debt: c.debt + total } : c) : s.customers,
-        cart: [], lastSaleId: sale.id, screen: 'lista',
+        customers: mov ? s.customers.map(c => c.id === customerId ? { ...c, debt: c.debt + fiadoAmt } : c) : s.customers,
+        cart: [], discount: { kind: 'none' }, lastSaleId: sale.id, screen: 'lista',
       }))
-      // Solo se envía qué producto y cuántos; el precio y el total los calcula el servidor.
+      // Solo se envía qué producto, cuántos y cómo paga; el precio, el total y el tope de descuento los valida el servidor.
       enqueue({ rpc: 'create_sale', args: {
-        p_id: sale.id, p_store_id: deviceStoreId, p_items: lines.map(({ l }) => ({ product_id: l.productId, qty: l.qty })),
-        p_method: method, p_cash_received: sale.cash_received, p_customer_id: sale.customer_id, p_created_at: sale.created_at,
+        p_id: sale.id, p_store_id: deviceStoreId,
+        p_items: priced.map(x => x.line.free ? { free: true, name: x.name, price: x.price, qty: x.line.qty } : { product_id: x.line.productId, qty: x.line.qty }),
+        p_payments: payments, p_discount: disc, p_cash_received: sale.cash_received, p_customer_id: sale.customer_id, p_created_at: sale.created_at,
       } })
       return sale
     },
@@ -354,7 +394,7 @@ export const useApp = create<AppState>((set, get) => {
       set(s => ({
         sales: s.sales.map(x => x.id === id ? { ...x, voided: true } : x),
         products: s.products.map(p => { const i = items.find(i => i.product_id === p.id); return i ? { ...p, stock: p.stock + i.qty } : p }),
-        customers: sale.method === 'fiado' && sale.customer_id ? s.customers.map(c => c.id === sale.customer_id ? { ...c, debt: c.debt - sale.total } : c) : s.customers,
+        customers: sale.customer_id ? s.customers.map(c => c.id === sale.customer_id ? { ...c, debt: c.debt - s.fiado.filter(f => f.sale_id === id && f.type === 'fiado').reduce((a, f) => a + f.amount, 0) } : c) : s.customers,
         fiado: s.fiado.filter(f => f.sale_id !== id),
         lastSaleId: null, screen: 'vender',
       }))
@@ -399,17 +439,18 @@ export const useApp = create<AppState>((set, get) => {
       if (existing) {
         const next = { ...existing, ...c }
         set(s => ({ customers: s.customers.map(x => x.id === next.id ? next : x) }))
-        enqueue({ rpc: 'save_customer', args: { p_id: next.id, p_store_id: next.store_id, p_name: next.name, p_phone: next.phone, p_active: next.active } })
+        enqueue({ rpc: 'save_customer', args: { p_id: next.id, p_store_id: next.store_id, p_name: next.name, p_phone: next.phone, p_active: next.active, p_credit_limit: next.credit_limit ?? null } })
         return next.id
       }
       const cu: Customer = { id: uid(), store_id: c.store_id ?? get().deviceStoreId!, name: c.name, phone: c.phone ?? '', debt: 0, last_notice_at: null, active: true }
       set(s => ({ customers: [...s.customers, cu] }))
-      enqueue({ rpc: 'save_customer', args: { p_id: cu.id, p_store_id: cu.store_id, p_name: cu.name, p_phone: cu.phone, p_active: true } })
+      enqueue({ rpc: 'save_customer', args: { p_id: cu.id, p_store_id: cu.store_id, p_name: cu.name, p_phone: cu.phone, p_active: true, p_credit_limit: null } })
       return cu.id
     },
     addFiado(customerId, amount, detail) {
       const c = get().customers.find(x => x.id === customerId)
       if (!c || amount <= 0) return
+      if (c.credit_limit != null && c.debt + amount > c.credit_limit) return
       const mov: FiadoMovement = { id: uid(), store_id: c.store_id, customer_id: customerId, sale_id: null, shift_id: openShiftFor(c.store_id)?.id ?? null, type: 'fiado', method: null, amount, detail, staff_name: staffName(), created_at: nowIso() }
       set(s => ({ fiado: [...s.fiado, mov], customers: s.customers.map(x => x.id === customerId ? { ...x, debt: x.debt + amount } : x) }))
       enqueue({ rpc: 'add_fiado', args: { p_id: mov.id, p_customer_id: customerId, p_amount: amount, p_detail: detail } })
@@ -495,6 +536,8 @@ useApp.subscribe(s => {
     snap.sales = keepSales
     snap.saleItems = s.saleItems.filter(i => keepIds.has(i.sale_id))
     snap.outbox = s.outbox
+    snap.held = s.held
+    snap.salePayments = s.salePayments.filter(p => keepIds.has(p.sale_id))
     snap.deviceStoreId = s.deviceStoreId
     if (s.mode === 'cloud') { snap.staffId = s.staffId; snap.token = s.token; snap.tokenExp = s.tokenExp }
     snap.mode = s.mode

@@ -2,10 +2,12 @@ import { hashPin, newSalt } from '../lib/pin'
 import { guessIcon } from '../lib/icons'
 import { uid } from '../lib/format'
 import type { Data } from './store'
-import type { Customer, FiadoMovement, Method, Product, Sale, SaleItem, Shift } from '../lib/types'
+import type { Customer, FiadoMovement, Method, Product, Sale, SalePayment, SaleItem, Shift } from '../lib/types'
 
 // RNG determinista para que el demo sea estable
 function rng(seed: number) { return () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296) }
+
+const makeSku = (name: string, n: number) => `${name.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()}-${String(n).padStart(3, '0')}`
 
 export async function buildDemo(): Promise<Data> {
   const r = rng(42)
@@ -31,14 +33,14 @@ export async function buildDemo(): Promise<Data> {
   let bc = 78010010001
   for (const st of [centro, norte])
     catalog.forEach(([name, unit, price, cost, stock, min]) => products.push({
-      id: uid(), store_id: st.id, name, unit, barcode: String(bc++), price, cost,
+      id: uid(), store_id: st.id, name, unit, barcode: String(bc++), sku: makeSku(name, products.length + 1), price, cost,
       stock: st === norte ? stock + 4 : stock, min_stock: min, icon: guessIcon(name), active: true,
     }))
 
   const customers: Customer[] = [
-    { id: uid(), store_id: centro.id, name: 'Juan Pérez', phone: '+56981234567', debt: 0, last_notice_at: null, active: true },
+    { id: uid(), store_id: centro.id, name: 'Juan Pérez', phone: '+56981234567', debt: 0, last_notice_at: null, active: true, credit_limit: 60000 },
     { id: uid(), store_id: centro.id, name: 'Sra. Marta Gómez', phone: '+56976543210', debt: 0, last_notice_at: null, active: true },
-    { id: uid(), store_id: centro.id, name: 'Carlos Soto', phone: '+56965432198', debt: 0, last_notice_at: null, active: true },
+    { id: uid(), store_id: centro.id, name: 'Carlos Soto', phone: '+56965432198', debt: 0, last_notice_at: null, active: true, credit_limit: 40000 },
     { id: uid(), store_id: norte.id, name: 'Sra. Elena Vargas', phone: '+56954321098', debt: 0, last_notice_at: null, active: true },
   ]
 
@@ -91,5 +93,6 @@ export async function buildDemo(): Promise<Data> {
     c.debt += s.total
     fiado.push({ id: uid(), store_id: s.store_id, customer_id: c.id, sale_id: s.id, shift_id: s.shift_id, type: 'fiado', method: null, amount: s.total, detail: 'Venta fiada', staff_name: s.staff_name, created_at: s.created_at })
   }
-  return { company, stores: [centro, norte], staff: staff as any, products, customers, shifts, sales, saleItems, fiado, cashMovs: [] }
+  const salePayments: SalePayment[] = sales.map(x => ({ id: uid(), sale_id: x.id, method: x.method as Method, amount: x.total }))
+  return { company, stores: [centro, norte], staff: staff as any, products, customers, shifts, sales, saleItems, salePayments, fiado, cashMovs: [] }
 }

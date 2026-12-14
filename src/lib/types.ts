@@ -1,5 +1,10 @@
 export type Role = 'owner' | 'admin' | 'cashier'
 export type Method = 'efectivo' | 'tarjeta' | 'transferencia' | 'fiado'
+export type SaleMethod = Method | 'mixto'
+export const METHOD_LABEL: Record<SaleMethod, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', fiado: 'Fiado', mixto: 'Pago mixto' }
+export const ROLE_LABEL: Record<Role, string> = { owner: 'Jefe', admin: 'Jefe', cashier: 'Vendedor' }
+/** Descuento máximo (fracción del subtotal) que puede dar un vendedor sin autorización del jefe. */
+export const SELLER_MAX_DISCOUNT = 0.1
 
 export interface Company { id: string; name: string }
 export interface Store { id: string; name: string; comuna: string; active: boolean }
@@ -9,11 +14,11 @@ export interface Staff {
 }
 export interface Product {
   id: string; store_id: string; name: string; unit: string; barcode: string
-  price: number; cost: number; stock: number; min_stock: number; icon: string; active: boolean
+  price: number; cost: number; stock: number; min_stock: number; icon: string; active: boolean; sku?: string
 }
 export interface Customer {
   id: string; store_id: string; name: string; phone: string; debt: number
-  last_notice_at: string | null; active: boolean
+  last_notice_at: string | null; active: boolean; credit_limit?: number | null
 }
 export interface Shift {
   id: string; store_id: string; staff_id: string | null; staff_name: string
@@ -22,9 +27,10 @@ export interface Shift {
 }
 export interface Sale {
   id: string; store_id: string; shift_id: string | null; staff_id: string | null; staff_name: string
-  customer_id: string | null; method: Method; total: number; cash_received: number | null
-  voided: boolean; created_at: string
+  customer_id: string | null; method: SaleMethod; total: number; cash_received: number | null
+  voided: boolean; created_at: string; subtotal?: number | null; discount?: number
 }
+export interface SalePayment { id: string; sale_id: string; method: Method; amount: number }
 export interface SaleItem {
   id: string; sale_id: string; product_id: string | null; name: string
   qty: number; price: number; cost: number
@@ -43,6 +49,9 @@ export interface StockMovement {
   reason: 'ingreso' | 'ajuste'; note: string; staff_name: string; created_at: string
 }
 
-export interface CartLine { productId: string; qty: number }
+/** Línea del carrito: un producto del catálogo o un monto libre (sin producto). */
+export interface CartLine { key: string; productId?: string; qty: number; free?: { name: string; price: number } }
+export interface HeldSale { id: string; storeId: string; label: string; lines: CartLine[]; discount: Discount; at: string }
+export type Discount = { kind: 'none' } | { kind: 'pct'; value: number } | { kind: 'amt'; value: number }
 
 export const PLAN_PRICE_PER_STORE = 19990
