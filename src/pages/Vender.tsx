@@ -192,15 +192,8 @@ function ProductCard({ p, qty }: { p: Product; qty: number }) {
       <p className={`text-[12px] font-bold mt-1 ${out ? 'text-crit' : low ? 'text-warn' : 'text-muted'}`}>{out ? 'Sin stock' : `Stock: ${qtyLabel(p.stock)} ${p.unit}${low ? ' · queda poco' : ''}`}</p>
       <p className="text-[22px] leading-none font-extrabold font-display mt-2">{clp(p.price)}<span className="text-[11px] font-semibold text-muted ml-1">{p.unit === 'kg' ? '/ kg' : ''}</span></p>
       <div className="mt-3">
-        {qty === 0 ? (
-          <button onClick={() => act.addToCart(p.id)} aria-label={`Agregar ${p.name}`} className="pressable w-full min-h-[42px] rounded-xl bg-electricSoft text-electricDark font-bold text-[13px] flex items-center justify-center gap-1.5"><Icon name="plus" className="w-4 h-4" stroke={2.6} />Agregar</button>
-        ) : (
-          <div className="w-full flex items-center justify-between bg-electricSoft rounded-xl p-1">
-            <button onClick={() => act.setCartQty(p.id, qty - 1)} aria-label="Restar" className={`pressable w-9 h-9 rounded-lg flex items-center justify-center font-extrabold ${qty === 1 ? 'bg-critSoft text-crit' : 'bg-white'}`}>{qty === 1 ? <Icon name="trash" className="w-4 h-4" /> : '−'}</button>
-            <span className="font-extrabold text-[15px] text-electricDark px-1">{qtyLabel(qty)}</span>
-            <button onClick={() => act.addToCart(p.id)} aria-label="Sumar" className="pressable w-9 h-9 rounded-lg bg-electric text-white font-extrabold">+</button>
-          </div>
-        )}
+        {qty > 0 && <p className="text-[11px] font-extrabold text-electricDark mb-1.5">En el carrito: {qtyLabel(qty)}</p>}
+        <button onClick={() => act.addToCart(p.id)} aria-label={`Agregar ${p.name}`} className="pressable w-full min-h-[42px] rounded-xl bg-electricSoft text-electricDark font-bold text-[13px] flex items-center justify-center gap-1.5"><Icon name="plus" className="w-4 h-4" stroke={2.6} />Agregar</button>
       </div>
     </article>
   )

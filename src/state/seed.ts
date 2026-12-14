@@ -19,7 +19,7 @@ export async function buildDemo(): Promise<Data> {
     return { id: uid(), store_id, name, role, pin_hash: await hashPin(pin, salt), pin_salt: salt, active: true } as const
   }
   const staff = [
-    await mk('Doña Rosa', 'owner', '1234', null),
+    await mk('Doña Rosa', 'owner', 'jefe1234', null),
     await mk('Matías', 'cashier', '1111', centro.id),
     await mk('Camila', 'cashier', '2222', norte.id),
   ]

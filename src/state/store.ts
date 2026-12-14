@@ -96,6 +96,7 @@ interface AppState extends Data {
   // dispositivo y turno de usuario
   setDeviceStore(id: string): void
   loginPin(pin: string): Promise<string | null>
+  loginPassword(id: string, password: string): Promise<string | null>
   logoutStaff(): void
 
   // carrito
@@ -341,7 +342,7 @@ export const useApp = create<AppState>((set, get) => {
     async loginPin(pin) {
       const storeId = get().deviceStoreId
       if (get().mode === 'demo') {
-        const cands = get().staff.filter(x => x.active && (x.store_id === null || x.store_id === storeId))
+        const cands = get().staff.filter(x => x.active && x.role === 'cashier' && (x.store_id === null || x.store_id === storeId))
         for (const c of cands) {
           if (await verifyPin(pin, c.pin_hash ?? '', c.pin_salt ?? '')) { set({ staffId: c.id }); return null }
         }
@@ -355,6 +356,22 @@ export const useApp = create<AppState>((set, get) => {
       if (!r.ok) return r.error === 'bloqueado' ? 'Demasiados intentos. Espera 5 minutos o pide ayuda al jefe.' : `PIN incorrecto${r.left ? ` (te quedan ${r.left} intentos)` : ''}.`
       if (!get().staff.some(x => x.id === r.staff_id)) await get().pull()
       set({ staffId: r.staff_id!, token: r.token!, tokenExp: r.expires_at ?? null })
+      return null
+    },
+    async loginPassword(id, password) {
+      const s = get().staff.find(x => x.id === id && x.active && isBossRole(x.role))
+      if (!s) return 'Usuario no encontrado.'
+      if (get().mode === 'demo') {
+        if (!(await verifyPin(password, s.pin_hash ?? '', s.pin_salt ?? ''))) return 'Contraseña incorrecta.'
+        set({ staffId: id })
+        return null
+      }
+      if (!supabase || !navigator.onLine) return 'Necesitas internet para entrar como jefe.'
+      const { data, error } = await supabase.rpc('staff_login', { p_staff_id: id, p_pin: password, p_store_id: get().deviceStoreId })
+      if (error) return friendlyError(error.message)
+      const r = data as { ok: boolean; error?: string; left?: number; token?: string; expires_at?: string }
+      if (!r.ok) return r.error === 'bloqueado' ? 'Demasiados intentos. Espera 5 minutos.' : `Contraseña incorrecta${r.left ? ` (te quedan ${r.left} intentos)` : ''}.`
+      set({ staffId: id, token: r.token!, tokenExp: r.expires_at ?? null })
       return null
     },
     logoutStaff() {
@@ -716,7 +733,7 @@ export const useApp = create<AppState>((set, get) => {
       }
       let hash = existing?.pin_hash ?? '', salt = existing?.pin_salt ?? ''
       if (pin) {
-        for (const o of get().staff) if (o.active && o.id !== existing?.id && await verifyPin(pin, o.pin_hash ?? '', o.pin_salt ?? '')) return 'Ese PIN ya lo usa otra persona. Elige otro.'
+        if (role === 'cashier') for (const o of get().staff) if (o.active && o.role === 'cashier' && o.id !== existing?.id && await verifyPin(pin, o.pin_hash ?? '', o.pin_salt ?? '')) return 'Ese PIN ya lo usa otra persona. Elige otro.'
         salt = newSalt(); hash = await hashPin(pin, salt)
       }
       const next: Staff = { id: existing?.id ?? uid(), name, role, store_id, pin_hash: hash, pin_salt: salt, active: existing?.active ?? true }

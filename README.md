@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: Doña Rosa (dueña) PIN `1234`, Matías (cajero) `1111`, Camila (cajera) `2222`. Los datos quedan solo en el dispositivo.
+Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: Doña Rosa (jefa) contraseña `jefe1234`, Matías (vendedor) PIN `1111`, Camila (vendedora) PIN `2222`. Los datos quedan solo en el dispositivo.
 
 ## Conectar Supabase
 
@@ -28,13 +28,13 @@ Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: Doña Rosa (due�
 - **Datos livianos:** sin fotos de productos (íconos SVG); las ventas locales se limitan a 60 días.
 
 ## SYNTECH Bodega: módulos y roles
-- **Roles:** solo *Jefe* y *Vendedor*. Nadie inicia sesión para vender: cada persona usa su PIN de venta (único por empresa: el PIN solo identifica a quien lo escribe) y el equipo se comparte. Cada venta, merma o movimiento queda a nombre de quien lo hizo.
+- **Roles:** solo *Jefe* y *Vendedor*. Nadie inicia sesión para vender: cada persona usa su PIN de venta (único por empresa: el PIN solo identifica a quien lo escribe). El jefe entra al modo jefe con contraseña, no con PIN. El equipo se comparte. Cada venta, merma o movimiento queda a nombre de quien lo hizo.
 - **Operación:** Resumen (jefe), Punto de venta (F2 buscar, F8 cobrar, monto libre, ventas en espera, descuentos, pago mixto), Caja y turnos.
 - **Inventario:** Productos y stock (SKU, lotes y vencimiento, etiquetas), Traspasos (kardex, mermas y ajustes con motivo, traspasos entre bodegas con guía interna), Compras y proveedores (órdenes, recepción parcial o total, reposición sugerida, cuentas por pagar).
 - **Comercial:** Clientes y fiados (cupo, antigüedad de deuda), Análisis y reportes (rentabilidad, estancados, CSV/PDF).
 - **Administración:** Mis bodegas y Equipo y roles.
 - Las guías de despacho y boletas son documentos internos, sin validez tributaria (SII pendiente).
-- Pruebas SQL de las migraciones: `supabase/tests/pos_smoke.sql`, `inventario_smoke.sql` y `pin_smoke.sql`.
+- Pruebas SQL de las migraciones: `supabase/tests/pos_smoke.sql`, `inventario_smoke.sql`, `pin_smoke.sql` y `clave_smoke.sql`.
 
 ## Scripts
 
