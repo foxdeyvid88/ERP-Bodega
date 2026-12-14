@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, selectStore, selectStaff } from '../state/store'
 import { withPin } from '../ui/PinGate'
-import { Icon, Sheet, Field, toast } from '../ui/kit'
+import { Icon, Sheet, Field, toast, useNumpad } from '../ui/kit'
 import { clp, folio, qtyLabel } from '../lib/format'
 import { checkPayments, discountAmount, maxDiscount, priceLines, subtotalOf, type Pay } from '../lib/pos'
 import { paymentsOf } from '../lib/cash'
@@ -285,6 +285,7 @@ function Cobrar() {
   const storeCustomers = customers.filter(c => c.store_id === store.id && c.active && c.name.toLowerCase().includes(search.toLowerCase()))
   const used = new Set(pays.map(p => p.method))
 
+  useNumpad(k => setReceived(v => (k === 'C' ? '' : k === 'del' ? v.slice(0, -1) : (v + k).replace(/^0+/, '').slice(0, 8))), Boolean(cashRow))
   const setAmount = (m: Method, v: string) => setPays(ps => ps.map(p => p.method === m ? { ...p, amount: parseInt(v.replace(/\D/g, '') || '0', 10) } : p))
   const addMethod = (m: Method) => setPays(ps => [...ps, { method: m, amount: Math.max(0, total - ps.reduce((a, p) => a + p.amount, 0)) }])
   const removeMethod = (m: Method) => setPays(ps => { const n = ps.filter(p => p.method !== m); if (n.length === 1) n[0] = { ...n[0], amount: total }; return n })
@@ -299,7 +300,11 @@ function Cobrar() {
     }, { always: true, title: pays.some(p => p.method === 'fiado') ? 'PIN para fiar' : 'PIN para cobrar' })
   }
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'F8') { e.preventDefault(); confirm() } }
+    const h = (e: KeyboardEvent) => {
+      if (document.querySelector('[role=dialog]')) return // con el PIN u otra ventana abierta no se cobra de nuevo
+      const t = e.target as HTMLElement | null, free = !t || t === document.body
+      if (e.key === 'F8' || (e.key === 'Enter' && free)) { e.preventDefault(); confirm() }
+    }
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
   })
   const createClient = () => {
