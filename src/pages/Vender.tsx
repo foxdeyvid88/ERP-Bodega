@@ -5,6 +5,7 @@ import { Icon, Sheet, Field, toast } from '../ui/kit'
 import { clp, folio, qtyLabel } from '../lib/format'
 import { checkPayments, discountAmount, maxDiscount, priceLines, subtotalOf, type Pay } from '../lib/pos'
 import { paymentsOf } from '../lib/cash'
+import { ReceiptSheet } from '../ui/Receipt'
 import { METHOD_LABEL, type Discount, type Method, type Product } from '../lib/types'
 
 export default function Vender() {
@@ -447,12 +448,6 @@ function Lista() {
   const change = cashPay && sale.cash_received != null ? sale.cash_received - cashPay.amount : null
   const label = pays.length > 1 ? `${clp(sale.total)} en pago mixto` : sale.method === 'fiado' && customer ? `${clp(sale.total)} fiado a ${customer.name}` : `${clp(sale.total)} en ${sale.method}`
 
-  const receiptText = [
-    `${company?.name ?? 'SYNTECH Bodega'} · ${store.name}`, `Comprobante interno N° ${folio(sale.id)}`, new Date(sale.created_at).toLocaleString('es-CL'),
-    ...items.map(i => `${qtyLabel(i.qty)} x ${i.name}  ${clp(i.price * i.qty)}`),
-    ...(sale.discount ? [`Descuento -${clp(sale.discount)}`] : []), `TOTAL ${clp(sale.total)}`, 'Sin validez tributaria',
-  ].join('\n')
-
   return (
     <div className="max-w-md mx-auto h-full flex flex-col items-center justify-center px-6 text-center">
       <div className="relative mb-6">
@@ -471,26 +466,7 @@ function Lista() {
           <button onClick={() => { if (confirm('¿Deshacer esta venta? Se devuelve el stock.')) { withPin(() => { useApp.getState().voidSale(sale.id); toast('Venta deshecha', 'coral') }, { always: true, title: 'PIN para deshacer la venta' }) } }} className="btn bg-white border-2 border-line !min-h-[52px] font-bold">Deshacer</button>
         </div>
       </div>
-      <Sheet open={rec} onClose={() => setRec(false)}>
-        <div id="receipt" className="font-mono text-[13px] text-midnight">
-          <p className="text-center font-extrabold text-[15px]">{company?.name}</p>
-          <p className="text-center">{store.name}{store.comuna ? ` · ${store.comuna}` : ''}</p>
-          <p className="text-center mt-1">Comprobante interno N° {folio(sale.id)}</p>
-          <p className="text-center">{new Date(sale.created_at).toLocaleString('es-CL')}</p>
-          <hr className="my-2 border-dashed border-muted" />
-          {items.map(i => <div key={i.id} className="flex justify-between gap-2"><span>{qtyLabel(i.qty)} x {i.name}</span><span>{clp(i.price * i.qty)}</span></div>)}
-          <hr className="my-2 border-dashed border-muted" />
-          {sale.discount ? <div className="flex justify-between"><span>Descuento</span><span>-{clp(sale.discount)}</span></div> : null}
-          <div className="flex justify-between font-extrabold text-[15px]"><span>TOTAL</span><span>{clp(sale.total)}</span></div>
-          {pays.map(p => <div key={p.method} className="flex justify-between"><span>{METHOD_LABEL[p.method]}{p.method === 'fiado' && customer ? ` (${customer.name})` : ''}</span><span>{clp(p.amount)}</span></div>)}
-          <p>Atendió: {sale.staff_name}</p>
-          <p className="text-center mt-2 text-[11px]">Documento interno sin validez tributaria. No reemplaza la boleta electrónica del SII.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 mt-4">
-          <button className="btn-soft" onClick={() => window.print()}>Imprimir</button>
-          <button className="btn-primary" onClick={async () => { try { await navigator.share({ text: receiptText }) } catch { await navigator.clipboard?.writeText(receiptText); toast('Comprobante copiado') } }}>Compartir</button>
-        </div>
-      </Sheet>
+      <ReceiptSheet sale={sale} open={rec} onClose={() => setRec(false)} />
     </div>
   )
 }

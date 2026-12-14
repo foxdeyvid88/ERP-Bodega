@@ -1,6 +1,6 @@
 import type { Role } from './lib/types'
 
-export type NavId = 'resumen' | 'vender' | 'caja' | 'productos' | 'traspasos' | 'compras' | 'clientes' | 'reportes' | 'bodegas' | 'equipo'
+export type NavId = 'vender' | 'caja' | 'ventas' | 'productos' | 'traspasos' | 'compras' | 'clientes' | 'reportes' | 'bodegas' | 'equipo'
 
 export interface NavItem { id: NavId; label: string; short?: string; icon: string; boss?: boolean }
 export interface NavBlock { title: string; items: NavItem[] }
@@ -8,9 +8,9 @@ export interface NavBlock { title: string; items: NavItem[] }
 /** Menú por bloques. `boss` = solo el jefe. El vendedor solo ve lo que necesita para atender. */
 export const NAV: NavBlock[] = [
   { title: 'Operación', items: [
-    { id: 'resumen', label: 'Resumen', icon: 'resumen', boss: true },
     { id: 'vender', label: 'Punto de venta', short: 'Vender', icon: 'vender' },
     { id: 'caja', label: 'Caja y turnos', short: 'Caja', icon: 'caja' },
+    { id: 'ventas', label: 'Ventas', icon: 'receipt' },
   ] },
   { title: 'Inventario', items: [
     { id: 'productos', label: 'Productos y stock', short: 'Productos', icon: 'productos' },
@@ -31,4 +31,4 @@ export const isBossRole = (r: Role) => r !== 'cashier'
 export const visibleNav = (role: Role): NavBlock[] =>
   NAV.map(b => ({ ...b, items: b.items.filter(i => !i.boss || isBossRole(role)) })).filter(b => b.items.length)
 /** Accesos fijos de la barra inferior en el teléfono; el resto va en «Más». */
-export const bottomIds = (role: Role): NavId[] => (isBossRole(role) ? ['resumen', 'vender', 'caja', 'productos'] : ['vender', 'caja', 'productos', 'clientes'])
+export const bottomIds = (role: Role): NavId[] => ['vender', 'caja', 'ventas', 'productos']

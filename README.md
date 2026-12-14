@@ -29,7 +29,7 @@ Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: PIN de venta: Do
 
 ## SYNTECH Bodega: módulos y roles
 - **Roles:** solo *Jefe* y *Vendedor*. Nadie inicia sesión para vender: cada persona usa su PIN de venta (único por empresa: el PIN solo identifica a quien lo escribe). Todos, jefe incluido, venden con su PIN; el jefe usa su contraseña solo para entrar al modo administrador. El equipo se comparte. Cada venta, merma o movimiento queda a nombre de quien lo hizo.
-- **Operación:** Resumen (jefe), Punto de venta (F2 buscar, F8 cobrar, monto libre, ventas en espera, descuentos, pago mixto), Caja y turnos.
+- **Operación:** Punto de venta (F2 buscar, F8 cobrar, monto libre, ventas en espera, descuentos, pago mixto), Caja y turnos, Ventas (lo vendido del día, por persona y movimientos con detalle y comprobante).
 - **Inventario:** Productos y stock (SKU, lotes y vencimiento, etiquetas), Traspasos (kardex, mermas y ajustes con motivo, traspasos entre bodegas con guía interna), Compras y proveedores (órdenes, recepción parcial o total, reposición sugerida, cuentas por pagar).
 - **Comercial:** Clientes y fiados (cupo, antigüedad de deuda), Análisis y reportes (rentabilidad, estancados, CSV/PDF).
 - **Administración:** Mis bodegas y Equipo y roles.

@@ -13,7 +13,7 @@ import Caja from './pages/Caja'
 const Panel = lazy(() => import('./pages/Panel'))
 const Traspasos = lazy(() => import('./pages/Traspasos'))
 const Compras = lazy(() => import('./pages/Compras'))
-const Resumen = lazy(() => import('./pages/Resumen'))
+const Ventas = lazy(() => import('./pages/Ventas'))
 import Plan from './pages/Plan'
 
 export default function App() {
@@ -61,7 +61,7 @@ function Shell() {
   const stores = useApp(s => s.stores)
   const screen = useApp(s => s.screen)
   const isBoss = isBossRole(staff.role)
-  const [tab, setTab] = useState<NavId>(isBoss ? 'resumen' : 'vender')
+  const [tab, setTab] = useState<NavId>('vender')
   const [menu, setMenu] = useState(false)
   const blocks = visibleNav(staff.role)
   const all = blocks.flatMap(b => b.items)
@@ -71,7 +71,6 @@ function Shell() {
   const guest = !staff.id
   // si se bloquea el modo jefe estando en una pantalla de jefe, vuelve a vender
   useEffect(() => { setTab(t => (visibleNav(staff.role).some(b => b.items.some(i => i.id === t)) ? t : 'vender')) }, [staff.role])
-  useEffect(() => { if (isBoss) setTab('resumen') }, [isBoss])
   // bloqueo por inactividad del modo jefe (10 min)
   useEffect(() => {
     if (guest) return
@@ -118,9 +117,9 @@ function Shell() {
 
         <main className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
           <Suspense fallback={<p className="p-6 text-muted font-bold">Cargando…</p>}>
-            {tab === 'resumen' && isBoss && <Resumen go={go} />}
             {tab === 'vender' && <Vender />}
             {tab === 'caja' && <Caja />}
+            {tab === 'ventas' && <Ventas go={go} />}
             {tab === 'productos' && <Productos />}
             {tab === 'traspasos' && <Traspasos />}
             {tab === 'compras' && isBoss && <Compras />}
