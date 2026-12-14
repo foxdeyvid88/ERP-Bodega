@@ -39,7 +39,7 @@ export default function Plan({ section }: { section: 'bodegas' | 'equipo' }) {
   return (
     <div className="px-5 pt-3 pb-10 max-w-2xl mx-auto">
       <h1 className="text-[26px] font-extrabold mb-1">Equipo y roles</h1>
-      <p className="text-[13px] text-muted mb-4">Hay dos perfiles. El <b>jefe</b> administra todo: precios, costos, reportes, equipo y bodegas. El <b>vendedor</b> vende, cobra, maneja su caja y fiados. Nadie inicia sesión: cada persona entra con su PIN en el equipo compartido y todo queda a su nombre.</p>
+      <p className="text-[13px] text-muted mb-4">Hay dos perfiles. El <b>jefe</b> administra todo: precios, costos, reportes, equipo y bodegas. El <b>vendedor</b> vende, cobra, maneja su caja y fiados. Nadie inicia sesión para vender: cada vendedor se identifica con su PIN personal en el equipo compartido y todo queda a su nombre. El jefe usa una contraseña, para que ningún vendedor pueda entrar a sus funciones.</p>
       <div className="space-y-2 mb-3">
         {staff.map(s => (
           <button key={s.id} onClick={() => setEditStaff(s)} className="pressable bodega-card w-full p-3.5 flex justify-between items-center text-left">
@@ -77,7 +77,8 @@ function StaffSheet({ init, onClose }: { init: Partial<Staff>; onClose: () => vo
   const isNew = !init.id
   const save = async () => {
     if (!name.trim()) return toast('Escribe el nombre', 'coral')
-    if ((isNew || pin) && !/^\d{4}$/.test(pin)) return toast('El PIN debe tener 4 números', 'coral')
+    if ((isNew || pin) && role === 'cashier' && !/^\d{4}$/.test(pin)) return toast('El PIN debe tener 4 números', 'coral')
+    if ((isNew || pin) && role !== 'cashier' && pin.length < 6) return toast('La contraseña debe tener al menos 6 caracteres', 'coral')
     if (role === 'cashier' && !store) return toast('Elige la bodega del vendedor', 'coral')
     const err = await useApp.getState().saveStaff({ id: init.id, name: name.trim(), role, store_id: role === 'cashier' ? store : store || null, pin: pin || undefined })
     if (err) return toast(err, 'coral')
@@ -88,7 +89,9 @@ function StaffSheet({ init, onClose }: { init: Partial<Staff>; onClose: () => vo
       <h3 className="text-[20px] font-extrabold mb-3">{isNew ? 'Nuevo usuario' : 'Editar usuario'}</h3>
       <div className="space-y-3 mb-4">
         <Field label="Nombre"><input className="inp" value={name} onChange={e => setName(e.target.value)} /></Field>
-        <Field label={isNew ? 'PIN (4 números)' : 'Nuevo PIN (déjalo vacío para no cambiarlo)'}><input className="inp" inputMode="numeric" maxLength={4} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} /></Field>
+        {role === 'cashier'
+          ? <Field label={isNew ? 'PIN de venta (4 números, único)' : 'Nuevo PIN (déjalo vacío para no cambiarlo)'}><input className="inp" inputMode="numeric" maxLength={4} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} /></Field>
+          : <Field label={isNew ? 'Contraseña de jefe (mín. 6 caracteres)' : 'Nueva contraseña (déjala vacía para no cambiarla)'}><input className="inp" type="password" autoComplete="new-password" value={pin} onChange={e => setPin(e.target.value)} /></Field>}
         {init.role !== 'owner' && (
           <div className="grid grid-cols-2 gap-2.5">
             <Field label="Rol"><select className="inp" value={role} onChange={e => setRole(e.target.value as Staff['role'])}><option value="cashier">Vendedor</option><option value="admin">Jefe</option></select></Field>

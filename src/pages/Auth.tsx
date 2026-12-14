@@ -47,7 +47,7 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
         ) : (
           <p className="text-[12px] text-muted text-center font-medium">Modo de prueba: la base de datos aún no está conectada, así que entra con cualquier correo y contraseña (o déjalos vacíos). Los datos quedan solo en este equipo.</p>
         )}
-        <p className="text-[11px] text-muted text-center">PIN del demo: Doña Rosa (jefa) 1234 · Matías (vendedor) 1111 · Camila (vendedora) 2222</p>
+        <p className="text-[11px] text-muted text-center">Demo: Doña Rosa (jefa) contraseña jefe1234 · PIN Matías (vendedor) 1111 · Camila (vendedora) 2222</p>
       </form>
     </Wrap>
   )
@@ -58,7 +58,7 @@ export function Onboarding() {
   const upd = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!/^\d{4}$/.test(f.pin)) return toast('El PIN debe tener 4 números', 'coral')
+    if (f.pin.length < 6) return toast('La contraseña debe tener al menos 6 caracteres', 'coral')
     setBusy(true); const err = await useApp.getState().createCompany(f); setBusy(false)
     if (err) toast(err, 'coral')
   }
@@ -73,7 +73,7 @@ export function Onboarding() {
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div><label className="lbl">Tu nombre</label><input className="inp" required value={f.ownerName} onChange={upd('ownerName')} /></div>
-          <div><label className="lbl">Tu PIN (4 números)</label><input className="inp" inputMode="numeric" maxLength={4} required value={f.pin} onChange={upd('pin')} /></div>
+          <div><label className="lbl">Tu contraseña de jefe</label><input className="inp" type="password" minLength={6} required value={f.pin} onChange={upd('pin')} placeholder="Mín. 6 caracteres" /></div>
         </div>
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'Creando…' : 'Crear mi bodega'}</button>
         <button type="button" className="w-full text-[13px] font-bold text-muted" onClick={() => void useApp.getState().signOut()}>Salir</button>
