@@ -15,8 +15,8 @@ Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: PIN de venta: Do
 1. En el proyecto Supabase abre **SQL Editor**, pega **todo** el archivo `supabase/setup_all.sql` (migraciones 0001 a 0007 juntas) y pulsa **Run**. Debe ser un proyecto nuevo y vacío.
 2. **Authentication → Providers → Email**: desactiva **Confirm email** (para probar sin revisar el correo).
 3. **Project Settings → API**: copia la URL y la clave `anon`/`publishable`.
-4. Local: copia `.env.example` a `.env.local`, completa `VITE_SUPABASE_ANON_KEY` y ejecuta `npm install && npm run dev`.
-   Publicado (Vercel o Netlify): importa el repositorio, agrega las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, comando `npm run build`, carpeta `dist`.
+4. Las variables de este proyecto ya vienen en `.env.production` (valores públicos), así que al publicar no hace falta configurar nada más. Para probar en tu computador: copia `.env.example` a `.env.local` y ejecuta `npm install && npm run dev`.
+   Publicado (Vercel o Netlify): importa el repositorio, comando `npm run build`, carpeta `dist`.
 5. Abre la app → **Crear cuenta** con tu correo → configura tu negocio (nombre, bodega, tu PIN de venta de 4 números y tu contraseña de jefe) → crea vendedores en **Equipo y roles**.
 
 ## Cómo funciona
