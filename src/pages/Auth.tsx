@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../state/store'
 import { SyntechLogo, toast } from '../ui/kit'
+import { ContactoSheet } from '../ui/Contacto'
 
 const Wrap = ({ children }: { children: React.ReactNode }) => (
   <div className="min-h-full bg-canvas flex flex-col overflow-y-auto">
@@ -13,42 +14,51 @@ const Wrap = ({ children }: { children: React.ReactNode }) => (
 )
 
 export function AuthScreen({ cloud }: { cloud: boolean }) {
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [rol, setRol] = useState<'admin' | 'vendedor'>('admin')
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [show, setShow] = useState(false)
+  const [contacto, setContacto] = useState(false)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    sessionStorage.setItem('bodega.entrar', rol)
     // Sin base de datos conectada, el formulario entra al modo de prueba (los datos quedan solo en este equipo).
     if (!cloud) return void useApp.getState().startDemo()
     setBusy(true)
-    const err = mode === 'in' ? await useApp.getState().signIn(email.trim(), pw) : await useApp.getState().signUp(email.trim(), pw)
+    const err = await useApp.getState().signIn(email.trim(), pw)
     setBusy(false)
     if (err) toast(err, 'coral')
   }
+  const Tab = ({ id, titulo, sub }: { id: 'admin' | 'vendedor'; titulo: string; sub: string }) => (
+    <button type="button" onClick={() => setRol(id)} className={`pressable flex-1 rounded-2xl border-2 px-3 py-3 text-left ${rol === id ? 'border-electric bg-electricSoft' : 'border-line bg-white'}`}>
+      <span className={`block text-[15px] font-extrabold ${rol === id ? 'text-electricDark' : ''}`}>{titulo}</span><span className="block text-[11px] text-muted font-medium leading-tight mt-0.5">{sub}</span>
+    </button>
+  )
   return (
     <Wrap>
       <form onSubmit={submit} className="bodega-card p-5 space-y-3.5 shadow-float">
         <div>
-          <h1 className="text-[22px] font-extrabold">{mode === 'in' ? 'Inicia sesión' : 'Crea la cuenta de tu empresa'}</h1>
-          <p className="text-[13px] text-muted font-medium">{mode === 'in' ? 'Entra con el correo del negocio. Después cada persona se identifica con su PIN.' : 'Esta cuenta es del jefe. Luego creas a tus vendedores con su PIN.'}</p>
+          <h1 className="text-[22px] font-extrabold">¿Cómo quieres ingresar?</h1>
         </div>
-        <div><label className="lbl">Correo</label><input className="inp" type="email" autoComplete="email" required={cloud} placeholder="jefe@minegocio.cl" value={email} onChange={e => setEmail(e.target.value)} /></div>
+        <div className="flex gap-2.5">
+          <Tab id="admin" titulo="Administrador" sub="Manejo todas mis bodegas" />
+          <Tab id="vendedor" titulo="Vendedor" sub="Atiendo en mi bodega" />
+        </div>
+        <p className="text-[13px] text-muted font-medium">{rol === 'admin'
+          ? 'Entra con el correo y la contraseña de tu negocio. Podrás elegir la bodega y entrar al modo administrador.'
+          : 'Entra con el correo del negocio que te dio tu jefe, elige tu bodega y vende con tu PIN personal.'}</p>
+        <div><label className="lbl">Correo</label><input className="inp" type="email" autoComplete="email" required={cloud} placeholder="correo@minegocio.cl" value={email} onChange={e => setEmail(e.target.value)} /></div>
         <div>
           <label className="lbl">Contraseña</label>
           <div className="relative">
-            <input className="inp !pr-20" type={show ? 'text' : 'password'} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={cloud ? 6 : undefined} required={cloud} value={pw} onChange={e => setPw(e.target.value)} />
+            <input className="inp !pr-20" type={show ? 'text' : 'password'} autoComplete="current-password" minLength={cloud ? 6 : undefined} required={cloud} value={pw} onChange={e => setPw(e.target.value)} />
             <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-electricDark">{show ? 'Ocultar' : 'Mostrar'}</button>
           </div>
         </div>
-        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Un momento…' : mode === 'in' ? 'Entrar' : 'Crear cuenta'}</button>
-        {cloud ? (
-          <button type="button" className="w-full text-[13px] font-bold text-electricDark" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
-            {mode === 'in' ? '¿Primera vez? Crear cuenta' : 'Ya tengo cuenta'}
-          </button>
-        ) : (
-          <p className="text-[12px] text-muted text-center font-medium">Modo de prueba: la base de datos aún no está conectada, así que entra con cualquier correo y contraseña (o déjalos vacíos). Los datos quedan solo en este equipo.</p>
-        )}
-        <p className="text-[11px] text-muted text-center">PIN de venta del demo: Doña Rosa (jefa) 1234 · Matías 1111 · Camila 2222. Contraseña de jefe: jefe1234</p>
+        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Un momento…' : rol === 'admin' ? 'Entrar como administrador' : 'Entrar como vendedor'}</button>
+        <button type="button" className="w-full text-[13px] font-bold text-electricDark" onClick={() => setContacto(true)}>¿Tu negocio aún no tiene cuenta? Solicítala aquí</button>
+        {!cloud && <p className="text-[12px] text-muted text-center font-medium">Modo de prueba: la base de datos aún no está conectada, así que entra con cualquier correo y contraseña (o déjalos vacíos). Los datos quedan solo en este equipo.</p>}
+        {!cloud && <p className="text-[11px] text-muted text-center">PIN de venta del demo: Doña Rosa (jefa) 1234 · Matías 1111 · Camila 2222. Contraseña de jefe: jefe1234</p>}
       </form>
+      {contacto && <ContactoSheet tipo="cuenta_nueva" onClose={() => setContacto(false)} />}
     </Wrap>
   )
 }

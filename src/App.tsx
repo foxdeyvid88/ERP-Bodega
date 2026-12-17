@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useApp, selectStaff, selectStore } from './state/store'
-import { SyntechLogo, Icon, Toaster, Sheet, toast } from './ui/kit'
+import { SyntechLogo, Icon, Toaster, toast } from './ui/kit'
 import { ROLE_LABEL } from './lib/types'
 import { isBossRole, visibleNav, bottomIds, type NavId } from './nav'
 import { cloudConfigured } from './lib/supabase'
@@ -13,6 +13,8 @@ import Caja from './pages/Caja'
 const Panel = lazy(() => import('./pages/Panel'))
 const Traspasos = lazy(() => import('./pages/Traspasos'))
 const Compras = lazy(() => import('./pages/Compras'))
+const Recepcion = lazy(() => import('./pages/Recepcion'))
+const Config = lazy(() => import('./pages/Config'))
 const Ventas = lazy(() => import('./pages/Ventas'))
 import Plan from './pages/Plan'
 
@@ -69,6 +71,8 @@ function Shell() {
   const fullScreenFlow = tab === 'vender' && screen !== 'vender'
   const go = (id: NavId) => { setTab(id); setMenu(false) }
   const guest = !staff.id
+  // quien entró como «Administrador» pasa directo a pedir la contraseña de jefe
+  useEffect(() => { if (sessionStorage.getItem('bodega.entrar') === 'admin') { sessionStorage.removeItem('bodega.entrar'); unlockBoss() } else sessionStorage.removeItem('bodega.entrar') }, [])
   // si se bloquea el modo jefe estando en una pantalla de jefe, vuelve a vender
   useEffect(() => { setTab(t => (visibleNav(staff.role).some(b => b.items.some(i => i.id === t)) ? t : 'vender')) }, [staff.role])
   // bloqueo por inactividad del modo jefe (10 min)
@@ -107,11 +111,14 @@ function Shell() {
       <div className="flex-1 min-w-0 min-h-0 flex flex-col">
         {!fullScreenFlow && (
           <header className="md:hidden shrink-0 flex items-center justify-between gap-2 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2">
-            <button onClick={() => setMenu(true)} className="pressable text-left min-w-0">
+            <div className="min-w-0">
               <SyntechLogo dark={false} className="text-[17px]" />
-              <p className="text-[12px] font-semibold text-muted flex items-center gap-1 truncate mt-0.5">{store.name} · {guest ? 'Modo venta' : staff.name}<Icon name="chevron" className="w-3.5 h-3.5 shrink-0" /></p>
-            </button>
-            <SyncBadge />
+              <p className="text-[12px] font-semibold text-muted truncate mt-0.5">{store.name} · {guest ? 'Modo venta' : staff.name}</p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <SyncBadge />
+              <button onClick={() => setMenu(true)} aria-label="Abrir menú" className="pressable w-11 h-11 rounded-xl bg-white border border-line flex items-center justify-center"><Icon name="dots" /></button>
+            </div>
           </header>
         )}
 
@@ -121,29 +128,30 @@ function Shell() {
             {tab === 'caja' && <Caja />}
             {tab === 'ventas' && <Ventas go={go} />}
             {tab === 'productos' && <Productos />}
+            {tab === 'recepcion' && <Recepcion />}
             {tab === 'traspasos' && <Traspasos />}
             {tab === 'compras' && isBoss && <Compras />}
             {tab === 'clientes' && <Fiado />}
-            {tab === 'reportes' && isBoss && <Panel />}
+            {tab === 'reportes' && isBoss && <Panel go={go} />}
             {tab === 'bodegas' && isBoss && <Plan section="bodegas" />}
+            {tab === 'config' && isBoss && <Config />}
             {tab === 'equipo' && isBoss && <Plan section="equipo" />}
           </Suspense>
         </main>
 
         {!fullScreenFlow && (
-          <nav className="md:hidden shrink-0 bg-white border-t border-line px-2 pt-2 safe-b grid gap-1" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, 1fr)` }}>
+          <nav className="md:hidden shrink-0 bg-white border-t border-line px-2 pt-2 safe-b grid gap-1" style={{ gridTemplateColumns: `repeat(${bottom.length}, 1fr)` }}>
             {bottom.map(n => (
               <button key={n.id} onClick={() => go(n.id)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl ${tab === n.id ? 'text-electric bg-electricSoft/70' : 'text-muted'}`}>
                 <Icon name={n.icon} /><span className={`text-[11px] ${tab === n.id ? 'font-extrabold' : 'font-semibold'}`}>{n.short ?? n.label}</span>
               </button>
             ))}
-            <button onClick={() => setMenu(true)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl ${!bottom.some(b => b.id === tab) ? 'text-electric bg-electricSoft/70' : 'text-muted'}`}><Icon name="more" /><span className="text-[11px] font-semibold">Más</span></button>
           </nav>
         )}
       </div>
 
-      <Sheet open={menu} onClose={() => setMenu(false)}>
-        <div className="flex items-center justify-between mb-3"><div><h3 className="text-[20px] font-extrabold">{guest ? 'Modo venta' : staff.name}</h3><p className="text-[13px] text-muted">{guest ? 'Cada venta pide tu PIN' : ROLE_LABEL[staff.role]} · {store.name}</p></div><SyntechLogo dark={false} className="text-[16px]" /></div>
+      <Drawer open={menu} onClose={() => setMenu(false)}>
+        <div className="flex items-center justify-between mb-3 pr-12"><div><h3 className="text-[20px] font-extrabold">{guest ? 'Modo venta' : staff.name}</h3><p className="text-[13px] text-muted">{guest ? 'Cada venta pide tu PIN' : ROLE_LABEL[staff.role]} · {store.name}</p></div><SyntechLogo dark={false} className="text-[16px]" /></div>
         <div className="space-y-3">
           {blocks.map(b => (
             <div key={b.title} className="md:hidden">
@@ -172,7 +180,25 @@ function Shell() {
             : <button className="btn-soft w-full" onClick={() => { useApp.getState().logoutStaff(); setMenu(false) }}><Icon name="shield" />Bloquear modo jefe</button>}
           <button className="btn-coral w-full" onClick={() => { if (confirm('¿Cerrar sesión en este dispositivo?')) void useApp.getState().signOut() }}><Icon name="logout" />Cerrar sesión del equipo</button>
         </div>
-      </Sheet>
+      </Drawer>
+    </div>
+  )
+}
+
+/** Barra desplegable a la derecha (los tres puntitos del teléfono). */
+function Drawer({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    if (!open) return
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
+  }, [open, onClose])
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={onClose}>
+      <aside onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" className="w-[88%] max-w-sm h-full bg-white p-5 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar safe-b shadow-2xl">
+        <button onClick={onClose} aria-label="Cerrar menú" className="pressable float-right w-10 h-10 rounded-xl bg-canvas flex items-center justify-center"><Icon name="close" /></button>
+        {children}
+      </aside>
     </div>
   )
 }

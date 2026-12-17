@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, selectStore, selectStaff } from '../state/store'
 import { withPin } from '../ui/PinGate'
 import { Icon, Sheet, Field, toast, useNumpad } from '../ui/kit'
-import { clp, folio, qtyLabel } from '../lib/format'
+import { clp, folio, qtyLabel, qtyUnit } from '../lib/format'
 import { checkPayments, discountAmount, maxDiscount, priceLines, subtotalOf, type Pay } from '../lib/pos'
 import { paymentsOf } from '../lib/cash'
 import { ReceiptSheet } from '../ui/Receipt'
@@ -66,15 +66,15 @@ function Catalogo() {
         {!shiftOpen && <div className="mb-3 rounded-xl bg-critSoft text-crit px-4 py-3 text-[13px] font-semibold">Falta abrir la caja para poder cobrar. Ve a Caja y turnos.</div>}
         <div className="relative flex items-center mb-3">
           <span className="absolute left-4 text-muted"><Icon name="search" /></span>
-          <input ref={search} value={q} inputMode="search" onChange={e => { const v = e.target.value; /* un código de barras completo se agrega solo; escanear de nuevo suma 1 */ if (/^\d{6,}$/.test(v.trim()) && addByCode(v)) setQ(''); else setQ(v) }} placeholder="Buscar o escanear código de barras (F2)"
+          <input ref={search} value={q} inputMode="search" onChange={e => { const v = e.target.value; /* un código de barras completo se agrega solo; escanear de nuevo suma 1 */ if (/^\d{6,}$/.test(v.trim()) && addByCode(v)) setQ(''); else setQ(v) }} placeholder="Buscar o escanear código de barras"
             onKeyDown={e => { if (e.key === 'Enter' && q.trim()) { if (addByCode(q)) setQ(''); else if (filtered.length === 1) { useApp.getState().addToCart(filtered[0].id); toast(`${filtered[0].name} +1`); setQ('') } } }}
             className="w-full min-h-[52px] bg-white rounded-xl pl-11 pr-14 text-[15px] font-medium border border-line focus:outline-none focus:border-electric focus:ring-2 focus:ring-electric/20" />
           <button onClick={() => setScan(true)} aria-label="Escanear código de barras" className="pressable absolute right-2 w-10 h-10 rounded-lg bg-electricSoft text-electric flex items-center justify-center"><Icon name="camera" /></button>
         </div>
         <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
           <button onClick={() => setFreeOpen(true)} className="btn-soft !min-h-[40px] !px-3.5 text-[13px] shrink-0"><Icon name="calc" className="w-4 h-4" />Monto libre</button>
-          <button onClick={() => (cart.length ? act.holdCart('') : toast('No hay nada que dejar en espera', 'coral'))} className="btn-ghost !min-h-[40px] !px-3.5 text-[13px] shrink-0"><Icon name="pause" className="w-4 h-4" />Dejar en espera</button>
-          <button onClick={() => setHeldOpen(true)} className="btn-ghost !min-h-[40px] !px-3.5 text-[13px] shrink-0"><Icon name="clock" className="w-4 h-4" />En espera{heldHere.length ? ` (${heldHere.length})` : ''}</button>
+          <button onClick={() => { if (cart.length) { act.holdCart(''); toast('Venta dejada en espera', 'warn') } else toast('No hay nada que dejar en espera', 'coral') }} className="btn-ghost !min-h-[40px] !px-3.5 text-[13px] shrink-0"><Icon name="pause" className="w-4 h-4" />Dejar en espera</button>
+          <button onClick={() => setHeldOpen(true)} className={`!min-h-[40px] !px-3.5 text-[13px] shrink-0 ${heldHere.length ? 'btn bg-warn text-black font-extrabold' : 'btn-ghost'}`}><Icon name="clock" className="w-4 h-4" />En espera{heldHere.length ? ` (${heldHere.length})` : ''}</button>
         </div>
         {products.length === 0 && <div className="bodega-card p-6 text-center text-muted font-semibold">Aún no hay productos. Agrégalos en Productos y stock.</div>}
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -114,6 +114,23 @@ function Catalogo() {
       {freeOpen && <FreeAmount onClose={() => setFreeOpen(false)} />}
       {heldOpen && <HeldList storeId={store.id} onClose={() => setHeldOpen(false)} />}
     </div>
+  )
+}
+
+/** Producto por kilo: se vende por gramaje (ej. 350 g). */
+function WeightSheet({ p, onClose }: { p: Product; onClose: () => void }) {
+  const [g, setG] = useState('')
+  const n = parseInt(g || '0', 10)
+  const add = (grams: number) => { if (!grams) return toast('Ingresa los gramos', 'coral'); useApp.getState().addToCart(p.id, grams / 1000); toast(`${p.name} ${qtyUnit(grams / 1000, 'kg')}`); onClose() }
+  return (
+    <Sheet open onClose={onClose}>
+      <h3 className="text-[20px] font-extrabold mb-1">{p.name}</h3>
+      <p className="text-[13px] text-muted mb-3">{clp(p.price)} por kilo · stock {qtyUnit(p.stock, 'kg')}</p>
+      <div className="grid grid-cols-4 gap-2 mb-3">{[100, 250, 500, 1000].map(x => <button key={x} className="btn-soft !min-h-[46px] text-[13px]" onClick={() => add(x)}>{x === 1000 ? '1 kg' : `${x} g`}</button>)}</div>
+      <Field label="Otro gramaje (en gramos)"><input autoFocus className="inp !text-[22px] !font-extrabold" inputMode="numeric" value={g} onChange={e => setG(e.target.value.replace(/\D/g, ''))} onKeyDown={e => e.key === 'Enter' && add(n)} /></Field>
+      {n > 0 && <p className="text-[14px] font-bold mt-2 text-electricDark">{qtyUnit(n / 1000, 'kg')} = {clp(Math.round(p.price * n / 1000))}</p>}
+      <div className="grid grid-cols-2 gap-2.5 mt-4"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={() => add(n)}>Agregar</button></div>
+    </Sheet>
   )
 }
 
@@ -168,17 +185,21 @@ function CartList() {
   if (!lines.length) return <p className="text-center text-muted font-semibold py-8 text-[14px]">El carrito está vacío</p>
   return (
     <div className="flex-1 overflow-y-auto no-scrollbar space-y-2">
-      {lines.map(({ line, name, price }) => (
+      {lines.map(({ line, name, price }) => {
+        const kg = products.find(x => x.id === line.productId)?.unit === 'kg'
+        const step = kg ? 0.1 : 1
+        return (
         <div key={line.key} className="bg-canvas rounded-xl p-3 flex items-center justify-between gap-2">
           <div className="min-w-0"><p className="font-bold text-[14px] truncate">{name}{line.free && <span className="ml-1.5 text-[10px] font-bold text-electricDark bg-electricSoft px-1.5 py-0.5 rounded">LIBRE</span>}</p><p className="text-[13px] font-semibold text-muted">{clp(price * line.qty)}</p></div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button aria-label="Restar" onClick={() => act.setCartQty(line.key, line.qty - 1)} className="pressable w-8 h-8 rounded-lg bg-white border border-line font-extrabold">−</button>
-            <span className="w-7 text-center font-extrabold text-[14px]">{qtyLabel(line.qty)}</span>
-            <button aria-label="Sumar" onClick={() => act.setCartQty(line.key, line.qty + 1)} className="pressable w-8 h-8 rounded-lg bg-white border border-line font-extrabold">+</button>
+            <button aria-label="Restar" onClick={() => act.setCartQty(line.key, Math.round((line.qty - step) * 1000) / 1000)} className="pressable w-8 h-8 rounded-lg bg-white border border-line font-extrabold">−</button>
+            <span className={`${kg ? 'w-14' : 'w-7'} text-center font-extrabold text-[14px]`}>{kg ? qtyUnit(line.qty, 'kg') : qtyLabel(line.qty)}</span>
+            <button aria-label="Sumar" onClick={() => act.setCartQty(line.key, Math.round((line.qty + step) * 1000) / 1000)} className="pressable w-8 h-8 rounded-lg bg-white border border-line font-extrabold">+</button>
             <button aria-label="Eliminar" onClick={() => act.setCartQty(line.key, 0)} className="pressable w-8 h-8 rounded-lg bg-critSoft text-crit flex items-center justify-center ml-1"><Icon name="trash" className="w-4 h-4" /></button>
           </div>
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
@@ -186,16 +207,18 @@ function CartList() {
 function ProductCard({ p, qty }: { p: Product; qty: number }) {
   const act = useApp.getState()
   const low = p.stock > 0 && p.stock <= p.min_stock, out = p.stock <= 0
+  const [weigh, setWeigh] = useState(false)
   return (
-    <article className={`bodega-card p-3.5 flex flex-col justify-between relative ${qty ? '!border-electric ring-1 ring-electric/30' : ''}`}>
+    <article className={`bodega-card p-3.5 flex flex-col justify-between relative text-center ${qty ? '!border-electric ring-1 ring-electric/30' : ''}`}>
       <p className="font-mono text-[11px] font-semibold text-muted truncate mb-1">{p.barcode || 'Sin código'}</p>
       <h2 className="text-[14px] min-h-[38px] font-bold leading-snug">{p.name}</h2>
-      <p className={`text-[12px] font-bold mt-1 ${out ? 'text-crit' : low ? 'text-warn' : 'text-muted'}`}>{out ? 'Sin stock' : `Stock: ${qtyLabel(p.stock)} ${p.unit}${low ? ' · queda poco' : ''}`}</p>
+      <p className={`text-[12px] font-bold mt-1 ${out ? 'text-crit' : low ? 'text-warn' : 'text-muted'}`}>{out ? 'Sin stock' : `Stock: ${p.unit === 'kg' ? qtyUnit(p.stock, 'kg') : qtyLabel(p.stock) + ' ' + p.unit}${low ? ' · queda poco' : ''}`}</p>
       <p className="text-[22px] leading-none font-extrabold font-display mt-2">{clp(p.price)}<span className="text-[11px] font-semibold text-muted ml-1">{p.unit === 'kg' ? '/ kg' : ''}</span></p>
       <div className="mt-3">
-        {qty > 0 && <p className="text-[11px] font-extrabold text-electricDark mb-1.5">En el carrito: {qtyLabel(qty)}</p>}
-        <button onClick={() => act.addToCart(p.id)} aria-label={`Agregar ${p.name}`} className="pressable w-full min-h-[42px] rounded-xl bg-electricSoft text-electricDark font-bold text-[13px] flex items-center justify-center gap-1.5"><Icon name="plus" className="w-4 h-4" stroke={2.6} />Agregar</button>
+        {qty > 0 && <p className="text-[11px] font-extrabold text-electricDark mb-1.5">En el carrito: {qtyUnit(qty, p.unit)}</p>}
+        <button onClick={() => (p.unit === 'kg' ? setWeigh(true) : act.addToCart(p.id))} aria-label={`Agregar ${p.name}`} className="pressable w-full min-h-[42px] rounded-xl bg-electricSoft text-electricDark font-bold text-[13px] flex items-center justify-center gap-1.5"><Icon name="plus" className="w-4 h-4" stroke={2.6} />Agregar</button>
       </div>
+      {weigh && <WeightSheet p={p} onClose={() => setWeigh(false)} />}
     </article>
   )
 }
@@ -466,9 +489,8 @@ function Lista() {
       {change != null && change > 0 && <p className="mt-2 bg-electricSoft text-electricDark px-3 py-1 rounded-full text-[14px] font-extrabold">Vuelto: {clp(change)}</p>}
       <div className="w-full space-y-3 mt-8">
         <button onClick={() => act.setScreen('vender')} className="btn-primary w-full !min-h-[56px]">Nueva venta</button>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5">
           <button onClick={() => setRec(true)} className="btn bg-white border-2 border-line !min-h-[52px] font-bold"><Icon name="receipt" />Comprobante</button>
-          <button onClick={() => { if (confirm('¿Deshacer esta venta? Se devuelve el stock.')) { withPin(() => { useApp.getState().voidSale(sale.id); toast('Venta deshecha', 'coral') }, { always: true, title: 'PIN para deshacer la venta' }) } }} className="btn bg-white border-2 border-line !min-h-[52px] font-bold">Deshacer</button>
         </div>
       </div>
       <ReceiptSheet sale={sale} open={rec} onClose={() => setRec(false)} />
