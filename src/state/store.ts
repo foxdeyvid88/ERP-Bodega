@@ -175,7 +175,7 @@ export const useApp = create<AppState>((set, get) => {
   }
   const currentStaff = () => get().staff.find(s => s.id === get().staffId) ?? null
   const staffName = () => currentStaff()?.name ?? ''
-  const productRpc = (p: Product, initialStock = 0): NewOp => ({ rpc: 'save_product', args: {
+  const productRpc = (p: Product, initialStock = 0): NewOp => ({ rpc: 'guardar_producto', args: {
     p_id: p.id, p_store_id: p.store_id, p_name: p.name, p_unit: p.unit, p_barcode: p.barcode || null, p_price: p.price, p_cost: p.cost,
     p_min_stock: p.min_stock, p_icon: p.icon, p_active: p.active, p_initial_stock: initialStock, p_sku: p.sku || null,
   } })
@@ -237,7 +237,7 @@ export const useApp = create<AppState>((set, get) => {
     },
     async signOut() {
       const { mode, userId, token } = get()
-      if (mode === 'cloud' && supabase) { if (token) await supabase.rpc('staff_logout', { p_token: token }); await supabase.auth.signOut() }
+      if (mode === 'cloud' && supabase) { if (token) await supabase.rpc('cerrar_sesion_equipo', { p_token: token }); await supabase.auth.signOut() }
       if (mode === 'demo') { await idbDel(storageKey('demo', null)); localStorage.removeItem('bodega:mode') }
       void userId
       set({ ...emptyData(), mode: 'none', userEmail: null, userId: null, staffId: null, token: null, tokenExp: null, cart: [], outbox: [], deviceStoreId: null, screen: 'vender' })
@@ -249,7 +249,7 @@ export const useApp = create<AppState>((set, get) => {
     },
     async createCompany({ company, store, comuna, ownerName, pin, password }) {
       if (!supabase) return 'Supabase aún no está configurado.'
-      const { error } = await supabase.rpc('create_company', { p_company: company, p_store_id: uid(), p_store: store, p_comuna: comuna, p_owner_name: ownerName, p_owner_pin: pin, p_owner_password: password })
+      const { error } = await supabase.rpc('crear_empresa', { p_company: company, p_store_id: uid(), p_store: store, p_comuna: comuna, p_owner_name: ownerName, p_owner_pin: pin, p_owner_password: password })
       if (error) return friendlyError(error.message)
       await get().pull()
       const st = get().stores[0]
@@ -298,26 +298,26 @@ export const useApp = create<AppState>((set, get) => {
           }
           return out
         }
-        const { data: prof } = await sb.from('profiles').select('company_id').maybeSingle()
+        const { data: prof } = await sb.from('perfiles').select('company_id').maybeSingle()
         if (!prof) { set({ ready: true }); return } // cuenta nueva: falta crear empresa
         const [companies, stores, staff, products, customers, shifts, sales, fiado, cashMovs, suppliers, lots, transfers, transferItems, purchases, purchaseItems, payables, stockMovs] = await Promise.all([
-          all<Company>('companies'), all<Store>('stores'), all<Staff>('staff'), all<Product>('products'), all<Customer>('customers'),
-          all<Shift>('shifts', q => q.gte('opened_at', since).order('opened_at', { ascending: false })),
-          all<any>('sales', q => q.gte('created_at', since).select('*, sale_items(*), sale_payments(*)').order('created_at', { ascending: false })),
-          all<FiadoMovement>('fiado_movements', q => q.order('created_at', { ascending: false })),
-          all<CashMovement>('cash_movements', q => q.gte('created_at', since)),
-          all<Supplier>('suppliers'), all<any>('product_lots', q => q.gt('qty_remaining', 0)),
-          all<Transfer>('transfers', q => q.gte('created_at', since).order('created_at', { ascending: false })), all<any>('transfer_items'),
-          all<Purchase>('purchase_orders', q => q.gte('created_at', since).order('created_at', { ascending: false })), all<any>('purchase_items'),
-          all<any>('payables', q => q.or(`paid_at.is.null,created_at.gte.${since}`)),
-          all<any>('stock_movements', q => q.gte('created_at', since).order('created_at', { ascending: false })),
+          all<Company>('empresas'), all<Store>('bodegas'), all<Staff>('equipo'), all<Product>('productos'), all<Customer>('clientes'),
+          all<Shift>('turnos_caja', q => q.gte('opened_at', since).order('opened_at', { ascending: false })),
+          all<any>('ventas', q => q.gte('created_at', since).select('*, ventas_detalle(*), ventas_pagos(*)').order('created_at', { ascending: false })),
+          all<FiadoMovement>('movimientos_fiado', q => q.order('created_at', { ascending: false })),
+          all<CashMovement>('movimientos_caja', q => q.gte('created_at', since)),
+          all<Supplier>('proveedores'), all<any>('lotes_producto', q => q.gt('qty_remaining', 0)),
+          all<Transfer>('traspasos', q => q.gte('created_at', since).order('created_at', { ascending: false })), all<any>('traspasos_detalle'),
+          all<Purchase>('ordenes_compra', q => q.gte('created_at', since).order('created_at', { ascending: false })), all<any>('ordenes_compra_detalle'),
+          all<any>('cuentas_por_pagar', q => q.or(`paid_at.is.null,created_at.gte.${since}`)),
+          all<any>('movimientos_stock', q => q.gte('created_at', since).order('created_at', { ascending: false })),
         ])
         if (get().outbox.length) return // cambió mientras bajaba: no pisar datos locales
         const num = (v: any) => Number(v)
         const saleItems: SaleItem[] = [], salePayments: SalePayment[] = []
-        const salesClean: Sale[] = sales.map(({ sale_items, sale_payments, ...s }: any) => {
-          for (const i of sale_items ?? []) saleItems.push({ ...i, qty: num(i.qty) })
-          for (const p of sale_payments ?? []) salePayments.push(p)
+        const salesClean: Sale[] = sales.map(({ ventas_detalle, ventas_pagos, ...s }: any) => {
+          for (const i of ventas_detalle ?? []) saleItems.push({ ...i, qty: num(i.qty) })
+          for (const p of ventas_pagos ?? []) salePayments.push(p)
           return s
         })
         set({
@@ -351,7 +351,7 @@ export const useApp = create<AppState>((set, get) => {
       }
       // Nube: el servidor busca de quién es el PIN (único en la empresa) y bloquea tras 5 intentos fallidos.
       if (!supabase || !navigator.onLine) return 'Necesitas internet para identificarte.'
-      const { data, error } = await supabase.rpc('staff_login_pin', { p_pin: pin, p_store_id: storeId })
+      const { data, error } = await supabase.rpc('ingresar_con_pin', { p_pin: pin, p_store_id: storeId })
       if (error) return friendlyError(error.message)
       const r = data as { ok: boolean; error?: string; left?: number; token?: string; staff_id?: string; expires_at?: string }
       if (!r.ok) return r.error === 'bloqueado' ? 'Demasiados intentos. Espera 5 minutos o pide ayuda al jefe.' : `PIN incorrecto${r.left ? ` (te quedan ${r.left} intentos)` : ''}.`
@@ -368,7 +368,7 @@ export const useApp = create<AppState>((set, get) => {
         return null
       }
       if (!supabase || !navigator.onLine) return 'Necesitas internet para entrar como jefe.'
-      const { data, error } = await supabase.rpc('staff_login', { p_staff_id: id, p_pin: password, p_store_id: get().deviceStoreId })
+      const { data, error } = await supabase.rpc('ingresar_con_clave', { p_staff_id: id, p_pin: password, p_store_id: get().deviceStoreId })
       if (error) return friendlyError(error.message)
       const r = data as { ok: boolean; error?: string; left?: number; token?: string; expires_at?: string }
       if (!r.ok) return r.error === 'bloqueado' ? 'Demasiados intentos. Espera 5 minutos.' : `Contraseña incorrecta${r.left ? ` (te quedan ${r.left} intentos)` : ''}.`
@@ -377,7 +377,7 @@ export const useApp = create<AppState>((set, get) => {
     },
     logoutStaff() {
       const { mode, token } = get()
-      if (mode === 'cloud' && token && supabase && navigator.onLine) void supabase.rpc('staff_logout', { p_token: token })
+      if (mode === 'cloud' && token && supabase && navigator.onLine) void supabase.rpc('cerrar_sesion_equipo', { p_token: token })
       set({ staffId: null, token: null, tokenExp: null })
     },
 
@@ -456,7 +456,7 @@ export const useApp = create<AppState>((set, get) => {
         cart: [], discount: { kind: 'none' }, lastSaleId: sale.id, screen: 'lista',
       }))
       // Solo se envía qué producto, cuántos y cómo paga; el precio, el total y el tope de descuento los valida el servidor.
-      enqueue({ rpc: 'create_sale', args: {
+      enqueue({ rpc: 'crear_venta', args: {
         p_id: sale.id, p_store_id: deviceStoreId,
         p_items: priced.map(x => x.line.free ? { free: true, name: x.name, price: x.price, qty: x.line.qty } : { product_id: x.line.productId, qty: x.line.qty }),
         p_payments: payments, p_discount: disc, p_cash_received: sale.cash_received, p_customer_id: sale.customer_id, p_created_at: sale.created_at,
@@ -474,7 +474,7 @@ export const useApp = create<AppState>((set, get) => {
         fiado: s.fiado.filter(f => f.sale_id !== id),
         lastSaleId: null, screen: 'vender',
       }))
-      enqueue({ rpc: 'void_sale', args: { p_sale_id: id } })
+      enqueue({ rpc: 'anular_venta', args: { p_sale_id: id } })
     },
 
     /* ───────── productos ───────── */
@@ -511,7 +511,7 @@ export const useApp = create<AppState>((set, get) => {
         stockMovs: [mov(p, qty, 'ingreso', note), ...s.stockMovs],
         lots: lot || expires ? [...s.lots, newLot(p, qty, lot ?? '', expires ?? null)] : s.lots,
       }))
-      enqueue({ rpc: 'restock', args: { p_id: uid(), p_product_id: productId, p_qty: qty, p_cost: c, p_note: note, p_lot: lot || null, p_expires: expires || null } })
+      enqueue({ rpc: 'ingresar_stock', args: { p_id: uid(), p_product_id: productId, p_qty: qty, p_cost: c, p_note: note, p_lot: lot || null, p_expires: expires || null } })
     },
     adjustStock(productId, delta, reason, note) {
       const p = get().products.find(x => x.id === productId)
@@ -525,7 +525,7 @@ export const useApp = create<AppState>((set, get) => {
         stockMovs: [mov(p, delta, reason, note.trim()), ...s.stockMovs],
         lots: delta < 0 ? consumeLots(s.lots, productId, -delta) : s.lots,
       }))
-      enqueue({ rpc: 'adjust_stock', args: { p_id: uid(), p_product_id: productId, p_delta: delta, p_reason: reason, p_note: note.trim() } })
+      enqueue({ rpc: 'ajustar_stock', args: { p_id: uid(), p_product_id: productId, p_delta: delta, p_reason: reason, p_note: note.trim() } })
       return null
     },
 
@@ -553,7 +553,7 @@ export const useApp = create<AppState>((set, get) => {
           stockMovs: [...tis.map(i => ({ ...mov(prods.find(p => p.id === i.product_id)!, -i.qty, 'traspaso_salida', `Guía TR-${folio}`), ref: `TR-${folio}` })), ...s.stockMovs],
         }
       })
-      enqueue({ rpc: 'create_transfer', args: { p_id: id, p_from: from, p_to: to, p_items: items.map(i => ({ product_id: i.productId, qty: i.qty })), p_note: note } })
+      enqueue({ rpc: 'crear_traspaso', args: { p_id: id, p_from: from, p_to: to, p_items: items.map(i => ({ product_id: i.productId, qty: i.qty })), p_note: note } })
       return t
     },
     receiveTransfer(id) {
@@ -575,7 +575,7 @@ export const useApp = create<AppState>((set, get) => {
         }
         return { products, stockMovs: [...movs, ...s.stockMovs], transfers: s.transfers.map(x => x.id === id ? { ...x, status: 'recibido' as const, received_by: staffName(), received_at: nowIso() } : x) }
       })
-      enqueue({ rpc: 'receive_transfer', args: { p_transfer_id: id } })
+      enqueue({ rpc: 'recibir_traspaso', args: { p_transfer_id: id } })
     },
     cancelTransfer(id) {
       const t = get().transfers.find(x => x.id === id)
@@ -586,7 +586,7 @@ export const useApp = create<AppState>((set, get) => {
         stockMovs: [...items.filter(i => i.product_id).map(i => ({ ...mov(s.products.find(p => p.id === i.product_id)!, i.qty, 'traspaso_anulado', `Guía TR-${t.folio} anulada`), ref: `TR-${t.folio}` })), ...s.stockMovs],
         transfers: s.transfers.map(x => x.id === id ? { ...x, status: 'anulado' as const } : x),
       }))
-      enqueue({ rpc: 'cancel_transfer', args: { p_transfer_id: id } })
+      enqueue({ rpc: 'anular_traspaso', args: { p_transfer_id: id } })
     },
 
     /* ───────── compras y proveedores ───────── */
@@ -594,7 +594,7 @@ export const useApp = create<AppState>((set, get) => {
       const ex = sp.id ? get().suppliers.find(x => x.id === sp.id) : undefined
       const next: Supplier = { id: ex?.id ?? uid(), name: sp.name, rut: sp.rut ?? ex?.rut ?? '', phone: sp.phone ?? ex?.phone ?? '', email: sp.email ?? ex?.email ?? '', payment_days: sp.payment_days ?? ex?.payment_days ?? 0, active: sp.active ?? ex?.active ?? true }
       set(s => ({ suppliers: ex ? s.suppliers.map(x => x.id === next.id ? next : x) : [...s.suppliers, next] }))
-      enqueue({ rpc: 'save_supplier', args: { p_id: next.id, p_name: next.name, p_rut: next.rut, p_phone: next.phone, p_email: next.email, p_payment_days: next.payment_days, p_active: next.active } })
+      enqueue({ rpc: 'guardar_proveedor', args: { p_id: next.id, p_name: next.name, p_rut: next.rut, p_phone: next.phone, p_email: next.email, p_payment_days: next.payment_days, p_active: next.active } })
       return next.id
     },
     savePurchase(a) {
@@ -608,16 +608,16 @@ export const useApp = create<AppState>((set, get) => {
         purchases: ex ? s.purchases.map(x => x.id === id ? po : x) : [po, ...s.purchases],
         purchaseItems: [...s.purchaseItems.filter(i => i.purchase_id !== id), ...items],
       }))
-      enqueue({ rpc: 'save_purchase', args: { p_id: id, p_store_id: a.store_id, p_supplier_id: a.supplier_id, p_items: a.items, p_expected_on: a.expected_on, p_note: a.note, p_send: a.send } })
+      enqueue({ rpc: 'guardar_compra', args: { p_id: id, p_store_id: a.store_id, p_supplier_id: a.supplier_id, p_items: a.items, p_expected_on: a.expected_on, p_note: a.note, p_send: a.send } })
       return id
     },
     sendPurchase(id) {
       set(s => ({ purchases: s.purchases.map(p => p.id === id && p.status === 'borrador' ? { ...p, status: 'enviada' as const } : p) }))
-      enqueue({ rpc: 'send_purchase', args: { p_id: id } })
+      enqueue({ rpc: 'enviar_compra', args: { p_id: id } })
     },
     cancelPurchase(id) {
       set(s => ({ purchases: s.purchases.map(p => p.id === id && p.status !== 'recibida' ? { ...p, status: 'anulada' as const } : p) }))
-      enqueue({ rpc: 'cancel_purchase', args: { p_id: id } })
+      enqueue({ rpc: 'anular_orden_compra', args: { p_id: id } })
     },
     receivePurchase(purchaseId, recv) {
       const po = get().purchases.find(x => x.id === purchaseId)
@@ -651,11 +651,11 @@ export const useApp = create<AppState>((set, get) => {
           purchases: s.purchases.map(p => p.id === purchaseId ? { ...p, status: done ? 'recibida' as const : 'parcial' as const } : p),
         }
       })
-      enqueue({ rpc: 'receive_purchase', args: { p_receipt_id: uid(), p_purchase_id: purchaseId, p_items: lines } })
+      enqueue({ rpc: 'recibir_compra', args: { p_receipt_id: uid(), p_purchase_id: purchaseId, p_items: lines } })
     },
     payPayable(id, method) {
       set(s => ({ payables: s.payables.map(p => p.id === id && !p.paid_at ? { ...p, paid_at: nowIso(), paid_method: method } : p) }))
-      enqueue({ rpc: 'pay_payable', args: { p_id: id, p_method: method } })
+      enqueue({ rpc: 'pagar_cuenta', args: { p_id: id, p_method: method } })
     },
 
     /* ───────── fiado ───────── */
@@ -664,14 +664,14 @@ export const useApp = create<AppState>((set, get) => {
       if (existing) {
         const next = { ...existing, ...c }
         set(s => ({ customers: s.customers.map(x => x.id === next.id ? next : x) }))
-        enqueue({ rpc: 'save_customer', args: { p_id: next.id, p_store_id: next.store_id, p_name: next.name, p_phone: next.phone, p_active: next.active, p_credit_limit: next.credit_limit ?? null } })
+        enqueue({ rpc: 'guardar_cliente', args: { p_id: next.id, p_store_id: next.store_id, p_name: next.name, p_phone: next.phone, p_active: next.active, p_credit_limit: next.credit_limit ?? null } })
         return next.id
       }
       const sid = c.store_id ?? get().deviceStoreId!
       const dflt = get().stores.find(x => x.id === sid)?.cupo_fiado_defecto ?? null
       const cu: Customer = { id: uid(), store_id: sid, name: c.name, phone: c.phone ?? '', debt: 0, last_notice_at: null, active: true, credit_limit: c.credit_limit ?? dflt }
       set(s => ({ customers: [...s.customers, cu] }))
-      enqueue({ rpc: 'save_customer', args: { p_id: cu.id, p_store_id: cu.store_id, p_name: cu.name, p_phone: cu.phone, p_active: true, p_credit_limit: cu.credit_limit ?? null } })
+      enqueue({ rpc: 'guardar_cliente', args: { p_id: cu.id, p_store_id: cu.store_id, p_name: cu.name, p_phone: cu.phone, p_active: true, p_credit_limit: cu.credit_limit ?? null } })
       return cu.id
     },
     addFiado(customerId, amount, detail) {
@@ -680,7 +680,7 @@ export const useApp = create<AppState>((set, get) => {
       if (c.credit_limit != null && c.debt + amount > c.credit_limit) return
       const mov: FiadoMovement = { id: uid(), store_id: c.store_id, customer_id: customerId, sale_id: null, shift_id: openShiftFor(c.store_id)?.id ?? null, type: 'fiado', method: null, amount, detail, staff_name: staffName(), created_at: nowIso() }
       set(s => ({ fiado: [...s.fiado, mov], customers: s.customers.map(x => x.id === customerId ? { ...x, debt: x.debt + amount } : x) }))
-      enqueue({ rpc: 'add_fiado', args: { p_id: mov.id, p_customer_id: customerId, p_amount: amount, p_detail: detail } })
+      enqueue({ rpc: 'registrar_fiado', args: { p_id: mov.id, p_customer_id: customerId, p_amount: amount, p_detail: detail } })
     },
     addAbono(customerId, amount, method) {
       const c = get().customers.find(x => x.id === customerId)
@@ -689,12 +689,12 @@ export const useApp = create<AppState>((set, get) => {
       if (a <= 0) return
       const mov: FiadoMovement = { id: uid(), store_id: c.store_id, customer_id: customerId, sale_id: null, shift_id: openShiftFor(c.store_id)?.id ?? null, type: 'abono', method, amount: a, detail: `Abono en ${method}`, staff_name: staffName(), created_at: nowIso() }
       set(s => ({ fiado: [...s.fiado, mov], customers: s.customers.map(x => x.id === customerId ? { ...x, debt: x.debt - a } : x) }))
-      enqueue({ rpc: 'add_abono', args: { p_id: mov.id, p_customer_id: customerId, p_amount: a, p_method: method } })
+      enqueue({ rpc: 'registrar_abono', args: { p_id: mov.id, p_customer_id: customerId, p_amount: a, p_method: method } })
     },
     markNotice(customerId) {
       const at = nowIso()
       set(s => ({ customers: s.customers.map(x => x.id === customerId ? { ...x, last_notice_at: at } : x) }))
-      enqueue({ rpc: 'mark_notice', args: { p_customer_id: customerId } })
+      enqueue({ rpc: 'marcar_aviso', args: { p_customer_id: customerId } })
     },
 
     /* ───────── caja ───────── */
@@ -704,7 +704,7 @@ export const useApp = create<AppState>((set, get) => {
       const st = currentStaff()
       const sh: Shift = { id: uid(), store_id: deviceStoreId, staff_id: st?.id ?? null, staff_name: st?.name ?? '', opening_cash: openingCash, opened_at: nowIso(), closed_at: null, expected_cash: null, counted_cash: null, note: '' }
       set(s => ({ shifts: [...s.shifts, sh] }))
-      enqueue({ rpc: 'open_shift', args: { p_id: sh.id, p_store_id: sh.store_id, p_opening_cash: openingCash } })
+      enqueue({ rpc: 'abrir_turno', args: { p_id: sh.id, p_store_id: sh.store_id, p_opening_cash: openingCash } })
     },
     closeShift(countedCash, note) {
       const sh = openShiftFor(get().deviceStoreId)
@@ -713,14 +713,14 @@ export const useApp = create<AppState>((set, get) => {
       const expected = summarizeShift(sh, sales, fiado, cashMovs).expectedCash
       const closed_at = nowIso()
       set(s => ({ shifts: s.shifts.map(x => x.id === sh.id ? { ...x, closed_at, expected_cash: expected, counted_cash: countedCash, note } : x), cart: [] }))
-      enqueue({ rpc: 'close_shift', args: { p_shift_id: sh.id, p_counted: countedCash, p_note: note } }) // el efectivo esperado lo recalcula el servidor
+      enqueue({ rpc: 'cerrar_turno', args: { p_shift_id: sh.id, p_counted: countedCash, p_note: note } }) // el efectivo esperado lo recalcula el servidor
     },
     addCashMovement(type, amount, note) {
       const sh = openShiftFor(get().deviceStoreId)
       if (!sh || amount <= 0) return
       const m: CashMovement = { id: uid(), store_id: sh.store_id, shift_id: sh.id, type, amount, note, staff_name: staffName(), created_at: nowIso() }
       set(s => ({ cashMovs: [...s.cashMovs, m] }))
-      enqueue({ rpc: 'add_cash_movement', args: { p_id: m.id, p_shift_id: sh.id, p_type: type, p_amount: amount, p_note: note } })
+      enqueue({ rpc: 'registrar_movimiento_caja', args: { p_id: m.id, p_shift_id: sh.id, p_type: type, p_amount: amount, p_note: note } })
     },
 
     /* ───────── administración ───────── */
@@ -730,14 +730,14 @@ export const useApp = create<AppState>((set, get) => {
     },
     async addStore(name, comuna) {
       const id = uid()
-      if (get().mode === 'cloud') return callNow('add_store', { p_id: id, p_name: name, p_comuna: comuna })
+      if (get().mode === 'cloud') return callNow('agregar_bodega', { p_id: id, p_name: name, p_comuna: comuna })
       set(s => ({ stores: [...s.stores, { id, name, comuna, active: true }] }))
       return null
     },
     async saveStaff({ id, name, role, store_id, pin, password }) {
       const existing = id ? get().staff.find(s => s.id === id) : undefined
       if (get().mode === 'cloud') {
-        return callNow('save_staff', { p_id: existing?.id ?? uid(), p_name: name, p_role: existing?.role ?? role, p_store_id: store_id, p_pin: pin ?? null, p_password: password ?? null })
+        return callNow('guardar_integrante', { p_id: existing?.id ?? uid(), p_name: name, p_role: existing?.role ?? role, p_store_id: store_id, p_pin: pin ?? null, p_password: password ?? null })
       }
       let hash = existing?.pin_hash ?? '', salt = existing?.pin_salt ?? ''
       if (pin) {
@@ -751,7 +751,7 @@ export const useApp = create<AppState>((set, get) => {
       return null
     },
     async deactivateStaff(id) {
-      if (get().mode === 'cloud') return callNow('deactivate_staff', { p_id: id })
+      if (get().mode === 'cloud') return callNow('desactivar_integrante', { p_id: id })
       set(s => ({ staff: s.staff.map(x => x.id === id ? { ...x, active: false } : x) }))
       return null
     },
