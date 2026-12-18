@@ -44,7 +44,7 @@ export default function Productos() {
       </div>
       <div className="relative flex items-center mb-3">
         <span className="absolute left-3.5 text-muted"><Icon name="search" /></span>
-        <input className="w-full min-h-[48px] bg-white rounded-2xl pl-10 pr-4 text-[14px] font-medium border border-line focus:outline-none focus:border-electric" placeholder="Buscar por nombre, SKU o código" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="w-full min-h-[48px] bg-white rounded-2xl pl-10 pr-4 text-[14px] font-medium border border-line focus:outline-none focus:border-electric" placeholder="Buscar por nombre o código de barras" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       <div className="flex gap-2 mb-3">
         {(['Todos', 'Queda poco', 'Sin stock'] as const).map(f => <button key={f} onClick={() => setFilter(f)} className={`pressable px-3.5 py-2 rounded-full text-[13px] font-bold ${filter === f ? 'bg-electric text-white' : 'bg-white border border-line text-muted'}`}>{f}</button>)}
@@ -59,10 +59,10 @@ export default function Productos() {
                 <p className="font-bold text-[15px] truncate">{p.name}</p>
                 <p className="text-[13px] font-semibold text-muted">{clp(p.price)}{boss && p.cost ? ` · costo ${clp(p.cost)} · margen ${Math.round(((p.price - p.cost) / p.price) * 100)}%` : ''}</p>
                 <p className={`text-[13px] font-extrabold ${out ? 'text-[#DC2626]' : low ? 'text-crit' : 'text-electricDark'}`}>{out ? 'Sin stock' : `${qtyLabel(p.stock)} ${p.unit}`}{low ? ' · queda poco' : ''}</p>
-                {nearest.has(p.id) && (() => { const d = daysUntil(nearest.get(p.id)!); return d <= 14 ? <p className={`text-[12px] font-bold ${d < 0 ? 'text-[#DC2626]' : 'text-crit'}`}>{d < 0 ? 'Lote vencido' : d === 0 ? 'Vence hoy' : `Vence en ${d} d`}</p> : null })()}
+                {nearest.has(p.id) && (() => { const d = daysUntil(nearest.get(p.id)!); return d <= 14 ? <p className={`text-[12px] font-bold ${d < 0 ? 'text-[#DC2626]' : 'text-crit'}`}>{d < 0 ? 'Vencido' : d === 0 ? 'Vence hoy' : `Vence en ${d} d`}</p> : null })()}
               </div>
               <div className="flex flex-col gap-1.5 shrink-0">
-                <button className="btn-soft !min-h-[36px] !px-3 text-[12px]" onClick={() => setRestock(p)}><Icon name="boxplus" className="w-4 h-4" />Ingreso</button>
+                <button className="btn-soft !min-h-[36px] !px-3 text-[12px]" onClick={() => setRestock(p)}><Icon name="boxplus" className="w-4 h-4" />Sumar stock</button>
                 {boss && <button className="btn-ghost !min-h-[36px] !px-3 text-[12px]" onClick={() => setEdit(p)}><Icon name="edit" className="w-4 h-4" />Editar</button>}
               </div>
             </div>
@@ -106,11 +106,11 @@ export function EditSheet({ init, onClose, onSaved, hideStock }: { init: Partial
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <Field label="Unidad"><select className="inp" value={f.unit} onChange={set('unit')}><option value="unid.">Por unidad</option><option value="kg">Por kilo (se vende por gramaje)</option><option value="litro">Por litro</option><option value="pack">Pack</option></select></Field>
-          <Field label="Avisar si queda menos de"><input className="inp" inputMode="decimal" value={f.min} onChange={set('min')} /></Field>
+          <Field label="Avisarme cuando queden menos de"><input className="inp" inputMode="decimal" value={f.min} onChange={set('min')} /></Field>
         </div>
         {isNew && !hideStock && <Field label="Stock inicial"><input className="inp" inputMode="decimal" value={f.stock} onChange={set('stock')} /></Field>}
         <div className="grid grid-cols-2 gap-2.5">
-          <Field label="SKU (código interno)"><input className="inp font-mono" value={f.sku} onChange={set('sku')} placeholder="Automático" /></Field>
+          <Field label="Código interno (opcional)"><input className="inp font-mono" value={f.sku} onChange={set('sku')} placeholder="Se crea solo" /></Field>
           <Field label="Código de barras"><input className="inp" inputMode="numeric" value={f.barcode} onChange={set('barcode')} /></Field>
         </div>
         {Number(f.price) > 0 && Number(f.cost) > 0 && <p className="text-[12px] font-semibold text-muted">Margen: {clp(Number(f.price) - Number(f.cost))} ({Math.round(((Number(f.price) - Number(f.cost)) / Number(f.price)) * 100)}%)</p>}
@@ -130,19 +130,16 @@ function RestockSheet({ p, onClose }: { p: Product; onClose: () => void }) {
   }
   return (
     <Sheet open onClose={onClose}>
-      <p className="flex items-center gap-2 text-electric text-[12px] font-extrabold uppercase tracking-wider mb-1"><Icon name="boxplus" className="w-4 h-4" />Ingreso de mercadería</p>
+      <p className="flex items-center gap-2 text-electric text-[12px] font-extrabold uppercase tracking-wider mb-1"><Icon name="boxplus" className="w-4 h-4" />Llegó mercadería</p>
       <h3 className="text-[20px] font-extrabold">{p.name}</h3>
       <p className="text-[13px] text-muted mb-4">Stock actual: <strong>{qtyLabel(p.stock)} {p.unit}</strong></p>
       <div className="space-y-3 mb-5">
         <div className="grid grid-cols-2 gap-2.5">
           <Field label="Cantidad que llegó"><input className="inp !text-[18px] !font-extrabold" inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} /></Field>
-          <Field label="Costo unit. (opcional)"><input className="inp" inputMode="numeric" value={cost} onChange={e => setCost(e.target.value)} /></Field>
+          <Field label="Precio de compra (c/u)"><input className="inp" inputMode="numeric" value={cost} onChange={e => setCost(e.target.value)} /></Field>
         </div>
-        <Field label="Proveedor o nota (opcional)"><input className="inp" value={note} onChange={e => setNote(e.target.value)} placeholder="Ej: Distribuidora Central" /></Field>
-        <div className="grid grid-cols-2 gap-2.5">
-          <Field label="Lote (opcional)"><input className="inp" value={lot} onChange={e => setLot(e.target.value)} /></Field>
-          <Field label="Vence (opcional)"><input type="date" className="inp" value={exp} onChange={e => setExp(e.target.value)} /></Field>
-        </div>
+        <Field label="¿De quién? (opcional)"><input className="inp" value={note} onChange={e => setNote(e.target.value)} placeholder="Ej: Distribuidora Central" /></Field>
+        <Field label="Fecha de vencimiento (solo si el producto vence)"><input type="date" className="inp" value={exp} onChange={e => setExp(e.target.value)} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-2.5"><button className="btn-ghost" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={save}>Sumar al stock</button></div>
     </Sheet>

@@ -46,9 +46,9 @@ export default function Recepcion() {
 
   return (
     <div className="px-5 pt-2 pb-10">
-      <p className="text-[13px] text-muted font-medium mb-3">Escanea o busca cada producto de la factura o guía. Al confirmar, todo suma al stock de {store.name}.</p>
+      <p className="text-[13px] text-muted font-medium mb-3">Anota lo que te llegó del proveedor: escanea o busca cada producto y pon cuántos llegaron. Al terminar, todo se suma al stock de {store.name}.</p>
       <div className="grid grid-cols-2 gap-2.5 mb-3">
-        <Field label="N° de factura o guía"><input className="inp" value={doc} onChange={e => setDoc(e.target.value)} placeholder="Ej: 48213" /></Field>
+        <Field label="N° de factura o guía (opcional)"><input className="inp" value={doc} onChange={e => setDoc(e.target.value)} placeholder="Ej: 48213" /></Field>
         <Field label="Proveedor (opcional)"><select className="inp" value={supplier} onChange={e => setSupplier(e.target.value)}><option value="">—</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
       </div>
       <div className="relative mb-3">
@@ -76,21 +76,20 @@ export default function Recepcion() {
             <div key={l.productId} className="bodega-card p-3.5">
               <div className="flex justify-between gap-2 mb-2"><div className="min-w-0"><p className="font-bold text-[14px] truncate">{p.name}</p><p className="text-[11px] text-muted font-mono">{p.barcode || 'Sin código'} · stock {qtyUnit(p.stock, p.unit)}</p></div>
                 <button aria-label="Quitar" onClick={() => setLines(ls => ls.filter(x => x.productId !== l.productId))} className="pressable w-8 h-8 shrink-0 rounded-lg bg-critSoft text-crit flex items-center justify-center"><Icon name="trash" className="w-4 h-4" /></button></div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <Field label={p.unit === 'kg' ? 'Kilos' : 'Cantidad'}><input className="inp" inputMode="decimal" value={l.qty} onChange={e => upd(l.productId, 'qty', e.target.value)} /></Field>
-                <Field label="Costo unit."><input className="inp" inputMode="numeric" value={l.cost} onChange={e => upd(l.productId, 'cost', e.target.value.replace(/\D/g, ''))} /></Field>
-                <Field label="Lote"><input className="inp" value={l.lot} onChange={e => upd(l.productId, 'lot', e.target.value)} /></Field>
-                <Field label="Vence"><input className="inp" type="date" value={l.expires} onChange={e => upd(l.productId, 'expires', e.target.value)} /></Field>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={p.unit === 'kg' ? 'Cuántos kilos llegaron' : 'Cuántos llegaron'}><input className="inp !text-[18px] !font-extrabold" inputMode="decimal" value={l.qty} onChange={e => upd(l.productId, 'qty', e.target.value)} /></Field>
+                <Field label="Precio de compra (c/u)"><input className="inp" inputMode="numeric" value={l.cost} onChange={e => upd(l.productId, 'cost', e.target.value.replace(/\D/g, ''))} placeholder="Opcional" /></Field>
+                <div className="col-span-2"><Field label="Fecha de vencimiento (solo si el producto vence)"><input className="inp" type="date" value={l.expires} onChange={e => upd(l.productId, 'expires', e.target.value)} /></Field></div>
               </div>
             </div>
           )
         })}
-        {!lines.length && <div className="bodega-card p-6 text-center text-muted font-semibold">Aún no hay productos en esta recepción.</div>}
+        {!lines.length && <div className="bodega-card p-6 text-center text-muted font-semibold">Escanea o busca el primer producto que llegó.</div>}
       </div>
       {lines.length > 0 && (
         <div className="sticky bottom-3 mt-4 bg-midnight text-white rounded-2xl p-3 flex items-center justify-between gap-3 shadow-float">
-          <div className="pl-2"><p className="text-[12px] text-white/70 font-semibold">{valid.length} producto{valid.length === 1 ? '' : 's'}</p><p className="text-[18px] font-extrabold leading-tight">Total costo {clp(Math.round(total))}</p></div>
-          <button className="btn-primary !min-h-[48px]" onClick={submit}>Recibir todo</button>
+          <div className="pl-2"><p className="text-[12px] text-white/70 font-semibold">{valid.length} producto{valid.length === 1 ? '' : 's'}</p><p className="text-[18px] font-extrabold leading-tight">Total de la compra {clp(Math.round(total))}</p></div>
+          <button className="btn-primary !min-h-[48px]" onClick={submit}>Sumar todo al stock</button>
         </div>
       )}
     </div>

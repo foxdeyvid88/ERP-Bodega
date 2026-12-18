@@ -145,10 +145,9 @@ function ReceiveSheet({ po, onClose }: { po: Purchase; onClose: () => void }) {
             <div key={i.id} className="rounded-xl bg-canvas p-3">
               <p className="text-[14px] font-bold">{p?.name ?? 'Producto'} <span className="text-muted font-semibold text-[12px]">· faltan {qtyLabel(left)} de {qtyLabel(i.qty_ordered)}</span></p>
               {left > 0 && (
-                <div className="grid grid-cols-3 gap-2 mt-1.5">
-                  <input className="inp !min-h-[40px]" inputMode="decimal" placeholder="Llegó" value={r[i.id]?.qty ?? ''} onChange={e => setR({ ...r, [i.id]: { ...r[i.id], qty: e.target.value } })} />
-                  <input className="inp !min-h-[40px]" placeholder="Lote" value={r[i.id]?.lot ?? ''} onChange={e => setR({ ...r, [i.id]: { ...r[i.id], lot: e.target.value } })} />
-                  <input type="date" className="inp !min-h-[40px] !px-2" aria-label="Vencimiento" value={r[i.id]?.exp ?? ''} onChange={e => setR({ ...r, [i.id]: { ...r[i.id], exp: e.target.value } })} />
+                <div className="grid grid-cols-2 gap-2 mt-1.5">
+                  <input className="inp !min-h-[40px]" inputMode="decimal" placeholder="Cuántos llegaron" value={r[i.id]?.qty ?? ''} onChange={e => setR({ ...r, [i.id]: { ...r[i.id], qty: e.target.value } })} />
+                  <input type="date" className="inp !min-h-[40px] !px-2" aria-label="Fecha de vencimiento (si vence)" title="Fecha de vencimiento (si vence)" value={r[i.id]?.exp ?? ''} onChange={e => setR({ ...r, [i.id]: { ...r[i.id], exp: e.target.value } })} />
                 </div>
               )}
             </div>
