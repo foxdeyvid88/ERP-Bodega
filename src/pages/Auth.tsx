@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../state/store'
 import { SyntechLogo, toast } from '../ui/kit'
 import { ContactoSheet } from '../ui/Contacto'
+import { supabase } from '../lib/supabase'
 
 const Wrap = ({ children }: { children: React.ReactNode }) => (
   <div className="min-h-full bg-canvas flex flex-col overflow-y-auto">
@@ -25,6 +26,13 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
     setBusy(false)
     if (err) toast(err, 'coral')
   }
+  const forgot = async () => {
+    if (!supabase) return
+    if (!email.trim()) return toast('Escribe tu correo arriba y vuelve a tocar «¿Olvidaste tu contraseña?»', 'warn')
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+    if (error) toast('No pudimos enviar el correo. Intenta de nuevo en un minuto.', 'coral')
+    else toast('Si ese correo tiene una cuenta, te enviamos un enlace para crear una contraseña nueva.')
+  }
   return (
     <Wrap>
       <form onSubmit={submit} className="bodega-card p-5 space-y-3.5 shadow-float">
@@ -41,6 +49,7 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
           </div>
         </div>
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'Un momento…' : 'Entrar'}</button>
+        {cloud && <button type="button" className="w-full text-[13px] font-bold text-muted" onClick={forgot}>¿Olvidaste tu contraseña?</button>}
         <button type="button" className="w-full text-[13px] font-bold text-electricDark" onClick={() => setContacto(true)}>¿Tu negocio aún no tiene cuenta? Solicítala aquí</button>
         {cloud && (
           <div className="border-t border-line pt-3.5 space-y-1.5">
@@ -137,6 +146,44 @@ export function ModoSetup({ onVender, onAdministrar }: { onVender: () => void; o
         </button>
         <button type="button" className="w-full pt-1 text-[13px] font-bold text-muted" onClick={() => void useApp.getState().signOut()}>Salir de la cuenta</button>
       </div>
+    </Wrap>
+  )
+}
+
+/** Pantalla que ve quien llega desde el correo de invitación (o de «olvidé mi contraseña»): elige su propia contraseña. */
+export function SetPassword({ email, onDone }: { email: string | null; onDone: () => void }) {
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [show, setShow] = useState(false); const [busy, setBusy] = useState(false)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (pw.length < 8) return toast('La contraseña debe tener al menos 8 caracteres', 'coral')
+    if (pw !== pw2) return toast('Las dos contraseñas no coinciden', 'coral')
+    if (!supabase) return
+    setBusy(true)
+    const { error } = await supabase.auth.updateUser({ password: pw })
+    setBusy(false)
+    if (error) return toast(error.message.includes('different') ? 'Elige una contraseña distinta a la anterior.' : 'No se pudo guardar la contraseña. Pide un enlace nuevo e inténtalo otra vez.', 'coral')
+    history.replaceState(null, '', window.location.pathname)
+    toast('Contraseña guardada')
+    onDone()
+  }
+  return (
+    <Wrap>
+      <form onSubmit={submit} className="bodega-card p-5 space-y-3.5 shadow-float" autoComplete="off">
+        <div>
+          <h1 className="text-[22px] font-extrabold">Crea tu contraseña</h1>
+          <p className="text-[13px] text-muted font-medium">{email ? <>Tu cuenta es <b>{email}</b>. </> : null}Elige la contraseña con la que vas a entrar a Bodega. Solo tú la sabrás.</p>
+        </div>
+        <div>
+          <label className="lbl">Contraseña nueva</label>
+          <div className="relative">
+            <input className="inp !pr-20" type={show ? 'text' : 'password'} autoComplete="new-password" minLength={8} required value={pw} onChange={e => setPw(e.target.value)} />
+            <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-electricDark">{show ? 'Ocultar' : 'Mostrar'}</button>
+          </div>
+          <p className="hint">Mínimo 8 caracteres.</p>
+        </div>
+        <div><label className="lbl">Repite la contraseña</label><input className="inp" type={show ? 'text' : 'password'} autoComplete="new-password" minLength={8} required value={pw2} onChange={e => setPw2(e.target.value)} /></div>
+        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Guardando…' : 'Guardar y continuar'}</button>
+      </form>
     </Wrap>
   )
 }
