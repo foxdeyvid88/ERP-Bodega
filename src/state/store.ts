@@ -12,7 +12,7 @@ import type {
   CartLine, CashMovement, Company, Customer, Discount, FiadoMovement, HeldSale, Lot, Method, Payable, Product, Purchase, PurchaseItem, Role, Sale, SaleItem, SalePayment, Shift,
   Staff, StockMovement, StockReason, Store, Supplier, Transfer, TransferItem,
 } from '../lib/types'
-import { checkPayments, discountAmount, maxDiscount, priceLines, subtotalOf, type Pay } from '../lib/pos'
+import { checkPayments, discountAmount, maxDiscount, priceLines, stockProblem, subtotalOf, type Pay } from '../lib/pos'
 
 export interface Data {
   company: Company | null
@@ -101,9 +101,10 @@ interface AppState extends Data {
 
   // carrito
   setScreen(s: Screen): void
-  addToCart(productId: string, qty?: number): void
+  /** Devuelve un mensaje si no hay stock suficiente (y no agrega nada). */
+  addToCart(productId: string, qty?: number): string | null
   addFreeLine(name: string, price: number): void
-  setCartQty(key: string, qty: number): void
+  setCartQty(key: string, qty: number): string | null
   clearCart(): void
   setDiscount(d: Discount): void
   holdCart(label: string): void
@@ -384,18 +385,23 @@ export const useApp = create<AppState>((set, get) => {
     /* ───────── carrito ───────── */
     setScreen(screen) { set({ screen }) },
     addToCart(productId, qty = 1) {
-      set(s => {
-        const ex = s.cart.find(c => c.productId === productId)
-        const r3 = (n: number) => Math.round(n * 1000) / 1000
-        return { cart: ex ? s.cart.map(c => c.key === ex.key ? { ...c, qty: r3(c.qty + qty) } : c) : [...s.cart, { key: productId, productId, qty }] }
-      })
+      const r3 = (n: number) => Math.round(n * 1000) / 1000
+      const p = get().products.find(x => x.id === productId)
+      const ex = get().cart.find(c => c.productId === productId)
+      if (p) { const err = stockProblem(p, r3((ex?.qty ?? 0) + qty), ex?.qty ?? 0); if (err) return err }
+      set(s => ({ cart: ex ? s.cart.map(c => c.key === ex.key ? { ...c, qty: r3(c.qty + qty) } : c) : [...s.cart, { key: productId, productId, qty }] }))
+      return null
     },
     addFreeLine(name, price) {
       if (!(price > 0)) return
       set(s => ({ cart: [...s.cart, { key: uid(), qty: 1, free: { name: name.trim() || 'Monto libre', price: Math.round(price) } }] }))
     },
     setCartQty(key, qty) {
+      const line = get().cart.find(c => c.key === key)
+      const p = line?.productId ? get().products.find(x => x.id === line.productId) : undefined
+      if (p && qty > (line?.qty ?? 0)) { const err = stockProblem(p, qty, line?.qty ?? 0); if (err) return err }
       set(s => ({ cart: qty <= 0 ? s.cart.filter(c => c.key !== key) : s.cart.map(c => c.key === key ? { ...c, qty } : c) }))
+      return null
     },
     clearCart() { set({ cart: [], discount: { kind: 'none' } }) },
     setDiscount(discount) { set({ discount }) },
@@ -421,6 +427,11 @@ export const useApp = create<AppState>((set, get) => {
       if (!deviceStoreId) return { error: 'Falta elegir la bodega.' }
       if (!shift) return { error: 'Abre la caja antes de vender.' }
       if (!cart.length) return { error: 'El carrito está vacío.' }
+      for (const c of cart) {
+        const p = c.productId ? products.find(x => x.id === c.productId) : undefined
+        const err = p ? stockProblem(p, c.qty) : null
+        if (err) return { error: err }
+      }
       const priced = priceLines(cart, products)
       const sub = subtotalOf(priced)
       const disc = discountAmount(sub, discount)

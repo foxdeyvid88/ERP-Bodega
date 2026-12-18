@@ -1,3 +1,4 @@
+import { qtyUnit } from './format'
 import type { CartLine, Discount, Method, Product, Role } from './types'
 import { SELLER_MAX_DISCOUNT } from './types'
 
@@ -38,4 +39,13 @@ export function checkPayments(pays: Pay[], total: number, cashReceived: number |
   if (cash && cashReceived != null && cashReceived < cash.amount) return 'El efectivo recibido no alcanza.'
   if (pays.some(p => p.method === 'fiado') && !hasCustomer) return 'Elige un cliente para el fiado.'
   return null
+}
+
+/** Mensaje si se quiere vender más de lo que hay en stock; null si alcanza. */
+export function stockProblem(p: { name: string; stock: number; unit: string }, wanted: number, inCart = 0): string | null {
+  if (wanted <= p.stock + 1e-9) return null
+  if (p.stock <= 0) return `${p.name} no tiene stock.`
+  if (inCart >= p.stock - 1e-9) return `Ya tienes en el carrito todo el stock de ${p.name} (${qtyUnit(p.stock, p.unit)}).`
+  const unit = p.unit === 'kg' ? '' : p.stock === 1 ? ' unidad' : ' unidades'
+  return `Solo ${p.stock === 1 && p.unit !== 'kg' ? 'queda' : 'quedan'} ${qtyUnit(p.stock, p.unit)}${unit} de ${p.name}.`
 }
