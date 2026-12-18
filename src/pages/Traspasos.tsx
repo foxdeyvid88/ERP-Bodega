@@ -13,7 +13,7 @@ export default function Traspasos() {
   const staff = useApp(selectStaff)!
   const boss = staff.role !== 'cashier'
   const [tab, setTab] = useState<Tab>('movimientos')
-  const tabs: [Tab, string][] = [['movimientos', 'Historial'], ['mermas', boss ? 'Mermas y ajustes' : 'Mermas'], ...(boss ? [['traspasos', 'Envíos entre bodegas'] as [Tab, string]] : [])]
+  const tabs: [Tab, string][] = [['movimientos', 'Historial'], ['mermas', boss ? 'Pérdidas y ajustes' : 'Pérdidas'], ...(boss ? [['traspasos', 'Envíos entre bodegas'] as [Tab, string]] : [])]
   return (
     <div className="pb-10">
       <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
@@ -38,13 +38,13 @@ function Movimientos() {
   }, [prod, movs, sales, items, products, store.id])
   return (
     <>
-      <Field label="Producto (kardex)">
+      <Field label="Ver el historial de un producto">
         <select className="inp" value={pid} onChange={e => setPid(e.target.value)}>
-          <option value="">Todos: últimos movimientos</option>
-          {mine.map(p => <option key={p.id} value={p.id}>{p.sku ? `${p.sku} · ` : ''}{p.name}</option>)}
+          <option value="">Todos los productos (lo más reciente)</option>
+          {mine.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </Field>
-      <p className="text-[12px] text-muted font-medium my-2">Historial solo de lectura: no se puede editar ni borrar. Una corrección se registra como un nuevo movimiento.</p>
+      <p className="text-[12px] text-muted font-medium my-2">Este historial no se puede editar ni borrar. Si algo estaba mal, se corrige anotando un movimiento nuevo.</p>
       <div className="space-y-2">
         {rows.map(r => (
           <div key={r.id} className="bodega-card p-3 flex items-center gap-3">
@@ -76,15 +76,15 @@ function Mermas({ boss }: { boss: boolean }) {
     withPin(() => {
       const err = useApp.getState().adjustStock(p.id, (reason === 'merma' ? -1 : dir) * q, reason, note)
       if (err) return toast(err, 'coral')
-      toast(reason === 'merma' ? 'Merma registrada' : 'Ajuste registrado'); setQty(''); setNote('')
+      toast(reason === 'merma' ? 'Pérdida registrada' : 'Stock corregido'); setQty(''); setNote('')
     }, { always: true })
   }
   return (
     <div className="bodega-card p-4 space-y-3">
-      <p className="text-[13px] text-muted font-medium">Registra lo que se pierde (vencido, roto, robo) o corrige el stock. El motivo es obligatorio y queda en el historial.</p>
+      <p className="text-[13px] text-muted font-medium">Anota aquí lo que se perdió (vencido, roto, robado) para que el stock siga cuadrando. Siempre hay que escribir el motivo y queda en el historial.</p>
       {boss && (
         <div className="grid grid-cols-2 gap-2">
-          {(['merma', 'ajuste'] as const).map(r => <button key={r} onClick={() => setReason(r)} className={`pressable py-2.5 rounded-xl text-[13px] font-bold ${reason === r ? 'bg-electric text-white' : 'bg-canvas text-muted'}`}>{r === 'merma' ? 'Merma (resta)' : 'Ajuste de stock'}</button>)}
+          {(['merma', 'ajuste'] as const).map(r => <button key={r} onClick={() => setReason(r)} className={`pressable py-2.5 rounded-xl text-[13px] font-bold ${reason === r ? 'bg-electric text-white' : 'bg-canvas text-muted'}`}>{r === 'merma' ? 'Se perdió producto' : 'Corregir el stock'}</button>)}
         </div>
       )}
       <Field label="Producto"><select className="inp" value={pid} onChange={e => setPid(e.target.value)}><option value="">Elegir…</option>{mine.map(x => <option key={x.id} value={x.id}>{x.name} · stock {qtyLabel(x.stock)}</option>)}</select></Field>
@@ -92,7 +92,7 @@ function Mermas({ boss }: { boss: boolean }) {
         <Field label="Cantidad"><input className="inp" inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} /></Field>
         {reason === 'ajuste' && <Field label="Sentido"><select className="inp" value={dir} onChange={e => setDir(Number(e.target.value) as -1 | 1)}><option value={1}>Sumar</option><option value={-1}>Restar</option></select></Field>}
       </div>
-      <Field label="Motivo (obligatorio)"><input className="inp" value={note} onChange={e => setNote(e.target.value)} placeholder={reason === 'merma' ? 'Ej: vencido, botella rota' : 'Ej: conteo físico'} /></Field>
+      <Field label="Motivo (hay que escribirlo)"><input className="inp" value={note} onChange={e => setNote(e.target.value)} placeholder={reason === 'merma' ? 'Ej: vencido, botella rota' : 'Ej: conteo físico'} /></Field>
       <button className="btn-primary w-full" onClick={save}>Registrar</button>
     </div>
   )
@@ -172,7 +172,7 @@ function Guide({ t, onClose }: { t: Transfer; onClose: () => void }) {
         <p className="text-[11px] text-muted font-semibold mb-2">Documento interno, sin validez tributaria.</p>
         <p className="text-[13px] font-medium">De <strong>{name(t.from_store)}</strong> a <strong>{name(t.to_store)}</strong></p>
         <p className="text-[12px] text-muted font-medium mb-2">{new Date(t.created_at).toLocaleString('es-CL')} · {t.created_by}{t.note ? ` · ${t.note}` : ''}</p>
-        <table className="w-full text-[13px]"><thead><tr className="text-left text-muted text-[11px]"><th className="py-1">SKU</th><th>Producto</th><th className="text-right">Cant.</th><th className="text-right">Costo</th></tr></thead>
+        <table className="w-full text-[13px]"><thead><tr className="text-left text-muted text-[11px]"><th className="py-1">Código</th><th>Producto</th><th className="text-right">Cant.</th><th className="text-right">Costo</th></tr></thead>
           <tbody>{items.map(i => <tr key={i.id} className="border-t border-line"><td className="py-1.5 font-mono text-[11px]">{i.sku ?? ''}</td><td>{i.name}</td><td className="text-right font-bold">{qtyLabel(i.qty)}</td><td className="text-right">{clp(i.cost * i.qty)}</td></tr>)}</tbody></table>
         <p className="text-right text-[13px] font-extrabold mt-2">Valor al costo: {clp(items.reduce((a, i) => a + i.cost * i.qty, 0))}</p>
         <p className="text-[12px] font-bold mt-2 capitalize">Estado: {t.status}{t.received_by ? ` · recibido por ${t.received_by}` : ''}</p>

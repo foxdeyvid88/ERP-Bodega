@@ -12,10 +12,10 @@ export type InvTab = 'productos' | 'recibir' | 'movimientos' | 'compras'
 export default function Inventario({ tab, setTab }: { tab: InvTab; setTab: (t: InvTab) => void }) {
   const boss = useApp(selectStaff).role !== 'cashier'
   const tabs: { id: InvTab; label: string; icon: string; hint: string }[] = [
-    { id: 'productos', label: 'Productos', icon: 'productos', hint: 'Qué hay y cuánto queda' },
-    { id: 'recibir', label: 'Recibir', icon: 'boxplus', hint: 'Llegó mercadería' },
-    { id: 'movimientos', label: 'Movimientos', icon: 'swap', hint: 'Entradas, salidas, mermas y envíos' },
-    ...(boss ? [{ id: 'compras' as InvTab, label: 'Compras', icon: 'compras', hint: 'Pedidos a proveedores' }] : []),
+    { id: 'productos', label: 'Productos', icon: 'productos', hint: 'Lo que tienes y cuánto te queda' },
+    { id: 'recibir', label: 'Recibir', icon: 'boxplus', hint: 'Anota la mercadería que te llegó' },
+    { id: 'movimientos', label: 'Movimientos', icon: 'swap', hint: 'Pérdidas, envíos a otra bodega e historial' },
+    ...(boss ? [{ id: 'compras' as InvTab, label: 'Compras', icon: 'compras', hint: 'Lo que le pides a tus proveedores' }] : []),
   ]
   const cur = tabs.find(t => t.id === tab) ?? tabs[0]
   return (
