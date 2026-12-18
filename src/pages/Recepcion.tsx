@@ -3,6 +3,7 @@ import { useApp, selectStore, selectStaff } from '../state/store'
 import { Field, Icon, toast } from '../ui/kit'
 import { withPin, unlockBoss } from '../ui/PinGate'
 import { EditSheet } from './Productos'
+import { Scanner } from './Vender'
 import { clp, qtyUnit } from '../lib/format'
 
 interface Line { productId: string; qty: string; cost: string; lot: string; expires: string }
@@ -16,7 +17,7 @@ export default function Recepcion() {
   const [lines, setLines] = useState<Line[]>([]); const [q, setQ] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const boss = useApp(selectStaff).role !== 'cashier'
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(false); const [scan, setScan] = useState(false)
 
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase()
@@ -55,7 +56,8 @@ export default function Recepcion() {
         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"><Icon name="search" /></span>
         <input ref={input} autoFocus value={q} onChange={e => { const v = e.target.value; const exact = /^\d{6,}$/.test(v.trim()) ? products.find(p => p.barcode === v.trim()) : undefined; if (exact) add(exact.id); else setQ(v) }}
           onKeyDown={e => { if (e.key === 'Enter' && matches.length === 1) add(matches[0].id) }}
-          placeholder="Escanear código de barras o buscar producto" className="w-full min-h-[52px] bg-white rounded-xl pl-11 pr-4 text-[15px] font-medium border border-line focus:outline-none focus:border-electric focus:ring-2 focus:ring-electric/20" />
+          placeholder="Escanear código de barras o buscar producto" className="w-full min-h-[52px] bg-white rounded-xl pl-11 pr-14 text-[15px] font-medium border border-line focus:outline-none focus:border-electric focus:ring-2 focus:ring-electric/20" />
+        <button onClick={() => setScan(true)} aria-label="Escanear con la cámara" className="pressable absolute right-2 top-[6px] w-10 h-10 rounded-lg bg-electricSoft text-electric flex items-center justify-center"><Icon name="camera" /></button>
         {matches.length > 0 && (
           <div className="absolute z-10 left-0 right-0 mt-1 bg-white border border-line rounded-xl shadow-float overflow-hidden">
             {matches.map(p => <button key={p.id} onClick={() => add(p.id)} className="w-full text-left px-4 py-2.5 text-[14px] font-semibold border-b border-canvas last:border-0 hover:bg-canvas flex justify-between"><span>{p.name}</span><span className="text-muted text-[12px]">{p.barcode || 'sin código'}</span></button>)}
@@ -67,6 +69,7 @@ export default function Recepcion() {
           <Icon name="plus" className="w-4 h-4" />Producto nuevo: «{q.trim()}»{!boss && <span className="text-[11px] font-semibold text-muted">(pide la clave del jefe)</span>}
         </button>
       )}
+      {scan && <Scanner onClose={() => setScan(false)} onCode={c => { const x = products.find(y => y.barcode === c.trim()); if (x) add(x.id); else { setQ(c.trim()); setScan(false) } }} />}
       {creating && <EditSheet hideStock init={/^\d{6,}$/.test(q.trim()) ? { barcode: q.trim(), unit: 'unid.', min_stock: 5, stock: 0 } : { name: q.trim(), unit: 'unid.', min_stock: 5, stock: 0 }} onClose={() => setCreating(false)} onSaved={id => add(id)} />}
 
       <div className="space-y-2.5">
