@@ -14,12 +14,10 @@ const Wrap = ({ children }: { children: React.ReactNode }) => (
 )
 
 export function AuthScreen({ cloud }: { cloud: boolean }) {
-  const [rol, setRol] = useState<'admin' | 'vendedor'>('admin')
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [show, setShow] = useState(false)
   const [contacto, setContacto] = useState(false)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    sessionStorage.setItem('bodega.entrar', rol)
     // Sin base de datos conectada, el formulario entra al modo de prueba (los datos quedan solo en este equipo).
     if (!cloud) return void useApp.getState().startDemo()
     setBusy(true)
@@ -27,24 +25,13 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
     setBusy(false)
     if (err) toast(err, 'coral')
   }
-  const Tab = ({ id, titulo, sub }: { id: 'admin' | 'vendedor'; titulo: string; sub: string }) => (
-    <button type="button" onClick={() => setRol(id)} className={`pressable flex-1 rounded-2xl border-2 px-3 py-3 text-left ${rol === id ? 'border-electric bg-electricSoft' : 'border-line bg-white'}`}>
-      <span className={`block text-[15px] font-extrabold ${rol === id ? 'text-electricDark' : ''}`}>{titulo}</span><span className="block text-[11px] text-muted font-medium leading-tight mt-0.5">{sub}</span>
-    </button>
-  )
   return (
     <Wrap>
       <form onSubmit={submit} className="bodega-card p-5 space-y-3.5 shadow-float">
         <div>
-          <h1 className="text-[22px] font-extrabold">¿Cómo quieres ingresar?</h1>
+          <h1 className="text-[22px] font-extrabold">Inicia sesión</h1>
+          <p className="text-[13px] text-muted font-medium">Entra con el correo y la contraseña de tu negocio. Después eliges tu bodega y cómo vas a usar la app.</p>
         </div>
-        <div className="flex gap-2.5">
-          <Tab id="admin" titulo="Administrador" sub="Manejo todas mis bodegas" />
-          <Tab id="vendedor" titulo="Vendedor" sub="Atiendo en mi bodega" />
-        </div>
-        <p className="text-[13px] text-muted font-medium">{rol === 'admin'
-          ? 'Entra con el correo y la contraseña de tu negocio. Podrás elegir la bodega y entrar al modo administrador.'
-          : 'Entra con el correo del negocio que te dio tu jefe, elige tu bodega y vende con tu PIN personal.'}</p>
         <div><label className="lbl">Correo</label><input className="inp" type="email" autoComplete="email" required={cloud} placeholder="correo@minegocio.cl" value={email} onChange={e => setEmail(e.target.value)} /></div>
         <div>
           <label className="lbl">Contraseña</label>
@@ -53,11 +40,11 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
             <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-electricDark">{show ? 'Ocultar' : 'Mostrar'}</button>
           </div>
         </div>
-        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Un momento…' : rol === 'admin' ? 'Entrar como administrador' : 'Entrar como vendedor'}</button>
+        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Un momento…' : 'Entrar'}</button>
         <button type="button" className="w-full text-[13px] font-bold text-electricDark" onClick={() => setContacto(true)}>¿Tu negocio aún no tiene cuenta? Solicítala aquí</button>
         {cloud && (
           <div className="border-t border-line pt-3.5 space-y-1.5">
-            <button type="button" className="btn-soft w-full" onClick={() => { sessionStorage.removeItem('bodega.entrar'); useApp.getState().startDemo() }}>Ver demostración</button>
+            <button type="button" className="btn-soft w-full" onClick={() => { useApp.getState().startDemo() }}>Ver demostración</button>
             <p className="text-[11px] text-muted text-center">Negocio de ejemplo para mostrar la app: los datos quedan solo en este equipo, no en la base real. PIN de venta: 1234 (jefa), 1111, 2222. Contraseña de jefe: jefe1234.</p>
           </div>
         )}
@@ -128,6 +115,27 @@ export function StoreSetup() {
           </button>
         ))}
         <button type="button" className="w-full pt-2 text-[13px] font-bold text-muted" onClick={() => void useApp.getState().signOut()}>Salir de la cuenta</button>
+      </div>
+    </Wrap>
+  )
+}
+
+/** Después de entrar y elegir la bodega: ¿venderás o administrarás? Administrar pide la contraseña de jefe. */
+export function ModoSetup({ onVender, onAdministrar }: { onVender: () => void; onAdministrar: () => void }) {
+  const store = useApp(s => s.stores.find(x => x.id === s.deviceStoreId))
+  return (
+    <Wrap>
+      <div className="bodega-card p-5 space-y-3">
+        <div><h1 className="text-[20px] font-extrabold">¿Qué vas a hacer ahora?</h1><p className="text-[13px] text-muted font-medium">Estás en <b>{store?.name}</b>. Puedes cambiar de modo cuando quieras desde el menú ⋮.</p></div>
+        <button className="pressable w-full rounded-2xl border-2 border-line p-4 text-left" onClick={onVender}>
+          <span className="block text-[16px] font-extrabold">Vender</span>
+          <span className="block text-[12px] text-muted font-medium mt-0.5">Cobrar, fiar y atender clientes. Cada venta se confirma con tu PIN personal.</span>
+        </button>
+        <button className="pressable w-full rounded-2xl border-2 border-electric bg-electricSoft p-4 text-left" onClick={onAdministrar}>
+          <span className="block text-[16px] font-extrabold text-electricDark">Administrar</span>
+          <span className="block text-[12px] text-muted font-medium mt-0.5">Precios, costos, reportes, equipo y bodegas. Pide la contraseña de administrador.</span>
+        </button>
+        <button type="button" className="w-full pt-1 text-[13px] font-bold text-muted" onClick={() => void useApp.getState().signOut()}>Salir de la cuenta</button>
       </div>
     </Wrap>
   )

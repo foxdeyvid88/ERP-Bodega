@@ -4,7 +4,7 @@ import { SyntechLogo, Icon, Toaster, toast } from './ui/kit'
 import { ROLE_LABEL } from './lib/types'
 import { isBossRole, visibleNav, bottomIds, INV_SHORTCUT, type NavId } from './nav'
 import { cloudConfigured } from './lib/supabase'
-import { AuthScreen, Onboarding, StoreSetup } from './pages/Auth'
+import { AuthScreen, Onboarding, StoreSetup, ModoSetup } from './pages/Auth'
 import { PinGateHost, unlockBoss } from './ui/PinGate'
 import Vender from './pages/Vender'
 import Inventario, { type InvTab } from './pages/Inventario'
@@ -31,11 +31,15 @@ export default function App() {
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); clearInterval(t) }
   }, [])
 
+  const [modo, setModoState] = useState<boolean>(() => sessionStorage.getItem('bodega.modo') === '1')
+  const elegirModo = (admin: boolean) => { sessionStorage.setItem('bodega.modo', '1'); setModoState(true); if (admin) setTimeout(() => unlockBoss(), 50) }
+  useEffect(() => { if (ready && mode === 'none') { sessionStorage.removeItem('bodega.modo'); setModoState(false) } }, [ready, mode])
   let body
   if (!ready) body = <div className="h-full flex items-center justify-center text-muted font-bold">Cargando…</div>
   else if (mode === 'none') body = <AuthScreen cloud={cloudConfigured} />
   else if (!company) body = <Onboarding />
   else if (!store || !stores.some(s => s.id === deviceStoreId)) body = <StoreSetup />
+  else if (!modo) body = <ModoSetup onVender={() => elegirModo(false)} onAdministrar={() => elegirModo(true)} />
   else body = <Shell />
 
   return <>{body}<PinGateHost /><Toaster /></>
@@ -69,8 +73,6 @@ function Shell() {
   const [invTab, setInvTab] = useState<InvTab>('productos')
   const go = (id: NavId) => { const sub = INV_SHORTCUT[id]; if (sub) { setInvTab(sub); setTab('inventario') } else setTab(id); setMenu(false) }
   const guest = !staff.id
-  // quien entró como «Administrador» pasa directo a pedir la contraseña de jefe
-  useEffect(() => { if (sessionStorage.getItem('bodega.entrar') === 'admin') { sessionStorage.removeItem('bodega.entrar'); unlockBoss() } else sessionStorage.removeItem('bodega.entrar') }, [])
   // si se bloquea el modo jefe estando en una pantalla de jefe, vuelve a vender
   useEffect(() => { setTab(t => (visibleNav(staff.role).some(b => b.items.some(i => i.id === t)) ? t : 'vender')) }, [staff.role])
   // bloqueo por inactividad del modo jefe (10 min)
@@ -171,8 +173,8 @@ function Shell() {
             </div>
           )}
           {guest
-            ? <button className="btn-soft w-full" onClick={() => { setMenu(false); unlockBoss() }}><Icon name="shield" />Entrar como jefe (PIN)</button>
-            : <button className="btn-soft w-full" onClick={() => { useApp.getState().logoutStaff(); setMenu(false) }}><Icon name="shield" />Bloquear modo jefe</button>}
+            ? <button className="btn-soft w-full" onClick={() => { setMenu(false); unlockBoss() }}><Icon name="shield" />Entrar al modo administrador</button>
+            : <button className="btn-soft w-full" onClick={() => { useApp.getState().logoutStaff(); setMenu(false) }}><Icon name="shield" />Salir del modo administrador</button>}
           <button className="btn-coral w-full" onClick={() => { if (confirm('¿Cerrar sesión en este dispositivo?')) void useApp.getState().signOut() }}><Icon name="logout" />Cerrar sesión del equipo</button>
         </div>
       </Drawer>
