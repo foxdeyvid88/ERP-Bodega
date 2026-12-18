@@ -17,6 +17,17 @@ export function salesInRange(sales: Sale[], range: Range, storeIds: string[], no
   return sales.filter(s => !s.voided && storeIds.includes(s.store_id) && new Date(s.created_at).getTime() >= from)
 }
 
+/** Ventas del período anterior de igual largo (ayer, los 7 días previos, los 30 días previos). */
+export function previousSales(sales: Sale[], range: Range, storeIds: string[], now = new Date()) {
+  const days = range === 'hoy' ? 1 : range === '7d' ? 7 : 30
+  const to = rangeStart(range, now).getTime()
+  const from = new Date(to); from.setDate(from.getDate() - days)
+  return sales.filter(s => { const t = new Date(s.created_at).getTime(); return !s.voided && storeIds.includes(s.store_id) && t >= from.getTime() && t < to })
+}
+
+/** Cambio porcentual entre dos valores; null si no hay base para comparar. */
+export const pctChange = (now: number, before: number): number | null => (before > 0 ? Math.round(((now - before) / before) * 100) : null)
+
 export function statsByStore(sales: Sale[], items: SaleItem[], storeIds: string[]): StoreStats[] {
   const byId = new Map<string, SaleItem[]>()
   for (const i of items) { const a = byId.get(i.sale_id); a ? a.push(i) : byId.set(i.sale_id, [i]) }
