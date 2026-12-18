@@ -3,8 +3,8 @@ import { useApp, selectStaff, selectStore } from './state/store'
 import { SyntechLogo, Icon, Toaster, toast } from './ui/kit'
 import { ROLE_LABEL } from './lib/types'
 import { isBossRole, visibleNav, bottomIds, INV_SHORTCUT, type NavId } from './nav'
-import { cloudConfigured } from './lib/supabase'
-import { AuthScreen, Onboarding, StoreSetup, ModoSetup } from './pages/Auth'
+import { cloudConfigured, linkError, needsPassword } from './lib/supabase'
+import { AuthScreen, Onboarding, StoreSetup, ModoSetup, SetPassword } from './pages/Auth'
 import { PinGateHost, unlockBoss } from './ui/PinGate'
 import Vender from './pages/Vender'
 import Inventario, { type InvTab } from './pages/Inventario'
@@ -18,6 +18,7 @@ import Plan from './pages/Plan'
 export default function App() {
   const ready = useApp(s => s.ready)
   const mode = useApp(s => s.mode)
+  const userEmail = useApp(s => s.userEmail)
   const company = useApp(s => s.company)
   const stores = useApp(s => s.stores)
   const deviceStoreId = useApp(s => s.deviceStoreId)
@@ -34,9 +35,12 @@ export default function App() {
   const [modo, setModoState] = useState<boolean>(() => sessionStorage.getItem('bodega.modo') === '1')
   const elegirModo = (admin: boolean) => { sessionStorage.setItem('bodega.modo', '1'); setModoState(true); if (admin) setTimeout(() => unlockBoss(), 50) }
   useEffect(() => { if (ready && mode === 'none') { sessionStorage.removeItem('bodega.modo'); setModoState(false) } }, [ready, mode])
+  const [pwdLink, setPwdLink] = useState(needsPassword)
+  useEffect(() => { if (linkError) { toast('El enlace del correo venció o ya se usó. Toca «¿Olvidaste tu contraseña?» para recibir uno nuevo.', 'coral'); history.replaceState(null, '', window.location.pathname) } }, [])
   let body
   if (!ready) body = <div className="h-full flex items-center justify-center text-muted font-bold">Cargando…</div>
   else if (mode === 'none') body = <AuthScreen cloud={cloudConfigured} />
+  else if (pwdLink && mode === 'cloud') body = <SetPassword email={userEmail} onDone={() => setPwdLink(false)} />
   else if (!company) body = <Onboarding />
   else if (!store || !stores.some(s => s.id === deviceStoreId)) body = <StoreSetup />
   else if (!modo) body = <ModoSetup onVender={() => elegirModo(false)} onAdministrar={() => elegirModo(true)} />
