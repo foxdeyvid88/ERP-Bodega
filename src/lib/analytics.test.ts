@@ -36,3 +36,20 @@ describe('rentabilidad', () => {
   })
   it('csv para Excel', () => { expect(toCsv([['a;b', 'c"d'], [1, 2]])).toBe('﻿"a;b";"c""d"\r\n1;2') })
 })
+
+import { pctChange, previousSales } from './analytics'
+describe('comparación con el período anterior', () => {
+  const now = new Date('2026-12-18T15:00:00')
+  const at = (iso: string, id: string, total: number, voided = false) => ({ id, store_id: 'x', total, voided, created_at: new Date(iso).toISOString() }) as Sale
+  const ss = [at('2026-12-17T10:00:00', 'ayer', 5000), at('2026-12-18T10:00:00', 'hoy', 9000), at('2026-12-16T10:00:00', 'antes', 1000), at('2026-12-17T11:00:00', 'nula', 7000, true)]
+  it('hoy se compara con ayer', () => {
+    expect(previousSales(ss, 'hoy', ['x'], now).map(s => s.id)).toEqual(['ayer'])
+  })
+  it('7 días se compara con los 7 anteriores', () => {
+    expect(previousSales(ss, '7d', ['x'], now)).toHaveLength(0)
+  })
+  it('porcentaje', () => {
+    expect(pctChange(9000, 5000)).toBe(80)
+    expect(pctChange(100, 0)).toBeNull()
+  })
+})
