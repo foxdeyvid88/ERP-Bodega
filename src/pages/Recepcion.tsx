@@ -6,7 +6,7 @@ import { EditSheet } from './Productos'
 import { Scanner } from './Vender'
 import { clp, qtyUnit } from '../lib/format'
 
-interface Line { productId: string; qty: string; cost: string; lot: string; expires: string }
+interface Line { productId: string; qty: string; cost: string; price: string; lot: string; expires: string }
 
 /** Recepción de mercadería: se ingresan muchos productos de una factura o guía de una sola vez. Cada línea queda ligada al producto del catálogo. */
 export default function Recepcion() {
@@ -28,7 +28,7 @@ export default function Recepcion() {
   const add = (productId: string) => {
     setLines(ls => ls.some(l => l.productId === productId)
       ? ls.map(l => l.productId === productId ? { ...l, qty: String((parseFloat(l.qty) || 0) + 1) } : l)
-      : [{ productId, qty: '1', cost: String(products.find(p => p.id === productId)?.cost ?? ''), lot: '', expires: '' }, ...ls])
+      : [{ productId, qty: '1', cost: String(products.find(p => p.id === productId)?.cost ?? ''), price: String(products.find(p => p.id === productId)?.price ?? ''), lot: '', expires: '' }, ...ls])
     setQ(''); input.current?.focus()
   }
   const upd = (id: string, k: keyof Line, v: string) => setLines(ls => ls.map(l => l.productId === id ? { ...l, [k]: v } : l))
@@ -39,7 +39,13 @@ export default function Recepcion() {
     if (!valid.length) return toast('Agrega al menos un producto con cantidad', 'coral')
     withPin(() => {
       const note = `Recepción${doc.trim() ? ` · doc ${doc.trim()}` : ''}${supplier ? ` · ${suppliers.find(s => s.id === supplier)?.name ?? ''}` : ''}`
-      for (const l of valid) useApp.getState().restock(l.productId, parseFloat(l.qty.replace(',', '.')), parseInt(l.cost || '0', 10) || null, note, l.lot.trim(), l.expires || null)
+      for (const l of valid) {
+        const act = useApp.getState()
+        act.restock(l.productId, parseFloat(l.qty.replace(',', '.')), parseInt(l.cost || '0', 10) || null, note, l.lot.trim(), l.expires || null)
+        // si el jefe cambió el precio de venta, se actualiza el producto (el costo ya quedó con el ingreso)
+        const p = act.products.find(x => x.id === l.productId), np = parseInt(l.price || '0', 10)
+        if (boss && p && np > 0 && np !== p.price) act.saveProduct({ id: p.id, name: p.name, price: np })
+      }
       toast(`${valid.length} producto${valid.length > 1 ? 's' : ''} recibido${valid.length > 1 ? 's' : ''}`)
       setLines([]); setDoc('')
     }, { always: true, title: 'PIN para recibir la mercadería' })
@@ -82,6 +88,12 @@ export default function Recepcion() {
               <div className="grid grid-cols-2 gap-2">
                 <Field label={p.unit === 'kg' ? 'Cuántos kilos llegaron' : 'Cuántos llegaron'}><input className="inp !text-[18px] !font-extrabold" inputMode="decimal" value={l.qty} onChange={e => upd(l.productId, 'qty', e.target.value)} /></Field>
                 <Field label="Precio de compra (c/u)"><input className="inp" inputMode="numeric" value={l.cost} onChange={e => upd(l.productId, 'cost', e.target.value.replace(/\D/g, ''))} placeholder="Opcional" /></Field>
+                {boss ? (
+                  <div className="col-span-2">
+                    <Field label="Precio de venta (lo que paga el cliente)"><input className="inp !text-[18px] !font-extrabold" inputMode="numeric" value={l.price} onChange={e => upd(l.productId, 'price', e.target.value.replace(/\D/g, ''))} /></Field>
+                    <Margen price={parseInt(l.price || '0', 10)} cost={parseInt(l.cost || '0', 10)} old={p.price} />
+                  </div>
+                ) : <p className="col-span-2 text-[12px] text-muted font-medium">Se vende a {clp(p.price)}. Solo el jefe cambia los precios.</p>}
                 <div className="col-span-2"><Field label="Fecha de vencimiento (solo si el producto vence)"><input className="inp" type="date" value={l.expires} onChange={e => upd(l.productId, 'expires', e.target.value)} /></Field></div>
               </div>
             </div>
@@ -96,5 +108,17 @@ export default function Recepcion() {
         </div>
       )}
     </div>
+  )
+}
+
+/** Cuánto se gana por unidad con el precio de venta puesto, y aviso si se vende bajo el costo o si el precio cambió. */
+function Margen({ price, cost, old }: { price: number; cost: number; old: number }) {
+  if (!price) return <p className="text-[12px] font-semibold text-crit mt-1">Pon un precio de venta.</p>
+  const gan = price - cost
+  return (
+    <p className={`text-[12px] font-semibold mt-1 ${cost > 0 && gan < 0 ? 'text-crit' : 'text-muted'}`}>
+      {cost > 0 ? (gan < 0 ? `Ojo: vendes bajo el costo (pierdes ${clp(-gan)} por unidad).` : `Ganas ${clp(gan)} por unidad (${Math.round((gan / price) * 100)}%).`) : 'Pon el precio de compra para ver cuánto ganas.'}
+      {price !== old ? ` El precio de venta cambia de ${clp(old)} a ${clp(price)}.` : ''}
+    </p>
   )
 }
