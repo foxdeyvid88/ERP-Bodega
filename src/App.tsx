@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { useApp, selectStaff, selectStore } from './state/store'
 import { SyntechLogo, Icon, Toaster, toast } from './ui/kit'
 import { ROLE_LABEL } from './lib/types'
-import { isBossRole, visibleNav, bottomIds, INV_SHORTCUT, type NavId } from './nav'
+import { isBossRole, visibleNav, bottomIds, INV_SHORTCUT, INV_NAV, type NavId } from './nav'
 import { cloudConfigured, linkError, needsPassword } from './lib/supabase'
 import { AuthScreen, Onboarding, StoreSetup, ModoSetup, SetPassword } from './pages/Auth'
 import { PinGateHost, unlockBoss } from './ui/PinGate'
@@ -75,7 +75,8 @@ function Shell() {
   const bottom = bottomIds(staff.role).map(id => all.find(i => i.id === id)!).filter(Boolean)
   const fullScreenFlow = tab === 'vender' && screen !== 'vender'
   const [invTab, setInvTab] = useState<InvTab>('productos')
-  const go = (id: NavId) => { const sub = INV_SHORTCUT[id]; if (sub) { setInvTab(sub); setTab('inventario') } else setTab(id); setMenu(false) }
+  const go = (id: NavId) => { const sub = id === 'inventario' ? 'productos' : INV_SHORTCUT[id]; if (sub) { setInvTab(sub); setTab('inventario') } else setTab(id); setMenu(false) }
+  const active: NavId = tab === 'inventario' ? INV_NAV[invTab] : tab
   const guest = !staff.id
   // si se bloquea el modo jefe estando en una pantalla de jefe, vuelve a vender
   useEffect(() => { setTab(t => (visibleNav(staff.role).some(b => b.items.some(i => i.id === t)) ? t : 'vender')) }, [staff.role])
@@ -99,7 +100,7 @@ function Shell() {
             <div key={b.title}>
               <p className="px-3 mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/40">{b.title}</p>
               {b.items.map(n => (
-                <button key={n.id} onClick={() => go(n.id)} className={`pressable w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-[14px] ${tab === n.id ? 'bg-electric text-white shadow-float' : 'text-white/70 hover:bg-white/10'}`}>
+                <button key={n.id} onClick={() => go(n.id)} className={`pressable w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-[14px] ${active === n.id ? 'bg-electric text-white shadow-float' : 'text-white/70 hover:bg-white/10'}`}>
                   <Icon name={n.icon} className="w-[18px] h-[18px]" />{n.label}
                 </button>
               ))}
@@ -143,8 +144,8 @@ function Shell() {
         {!fullScreenFlow && (
           <nav className="md:hidden shrink-0 bg-white border-t border-line px-2 pt-2 safe-b grid gap-1" style={{ gridTemplateColumns: `repeat(${bottom.length}, 1fr)` }}>
             {bottom.map(n => (
-              <button key={n.id} onClick={() => go(n.id)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl ${tab === n.id ? 'text-electric bg-electricSoft/70' : 'text-muted'}`}>
-                <Icon name={n.icon} /><span className={`text-[11px] ${tab === n.id ? 'font-extrabold' : 'font-semibold'}`}>{n.short ?? n.label}</span>
+              <button key={n.id} onClick={() => go(n.id)} className={`pressable flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl ${(n.id === 'inventario' ? tab === 'inventario' : active === n.id) ? 'text-electric bg-electricSoft/70' : 'text-muted'}`}>
+                <Icon name={n.icon} /><span className={`text-[11px] ${(n.id === 'inventario' ? tab === 'inventario' : active === n.id) ? 'font-extrabold' : 'font-semibold'}`}>{n.short ?? n.label}</span>
               </button>
             ))}
           </nav>
@@ -158,7 +159,7 @@ function Shell() {
             <div key={b.title} className="md:hidden">
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted mb-1">{b.title}</p>
               <div className="grid grid-cols-2 gap-2">
-                {b.items.map(n => <button key={n.id} onClick={() => go(n.id)} className={`pressable min-h-[48px] px-3 rounded-xl border-2 flex items-center gap-2 text-[13px] font-bold text-left ${tab === n.id ? 'border-electric bg-electricSoft text-electricDark' : 'border-line'}`}><Icon name={n.icon} className="w-4 h-4 shrink-0" />{n.label}</button>)}
+                {b.items.map(n => <button key={n.id} onClick={() => go(n.id)} className={`pressable min-h-[48px] px-3 rounded-xl border-2 flex items-center gap-2 text-[13px] font-bold text-left ${active === n.id ? 'border-electric bg-electricSoft text-electricDark' : 'border-line'}`}><Icon name={n.icon} className="w-4 h-4 shrink-0" />{n.label}</button>)}
               </div>
             </div>
           ))}
