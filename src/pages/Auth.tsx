@@ -55,6 +55,12 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
         </div>
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'Un momento…' : rol === 'admin' ? 'Entrar como administrador' : 'Entrar como vendedor'}</button>
         <button type="button" className="w-full text-[13px] font-bold text-electricDark" onClick={() => setContacto(true)}>¿Tu negocio aún no tiene cuenta? Solicítala aquí</button>
+        {cloud && (
+          <div className="border-t border-line pt-3.5 space-y-1.5">
+            <button type="button" className="btn-soft w-full" onClick={() => { sessionStorage.removeItem('bodega.entrar'); useApp.getState().startDemo() }}>Ver demostración</button>
+            <p className="text-[11px] text-muted text-center">Negocio de ejemplo para mostrar la app: los datos quedan solo en este equipo, no en la base real. PIN de venta: 1234 (jefa), 1111, 2222. Contraseña de jefe: jefe1234.</p>
+          </div>
+        )}
         {!cloud && <p className="text-[12px] text-muted text-center font-medium">Modo de prueba: la base de datos aún no está conectada, así que entra con cualquier correo y contraseña (o déjalos vacíos). Los datos quedan solo en este equipo.</p>}
         {!cloud && <p className="text-[11px] text-muted text-center">PIN de venta del demo: Doña Rosa (jefa) 1234 · Matías 1111 · Camila 2222. Contraseña de jefe: jefe1234</p>}
       </form>
