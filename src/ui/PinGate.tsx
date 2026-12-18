@@ -27,7 +27,7 @@ export function withPin(fn: () => void | Promise<void>, opts: { always?: boolean
 
 /** Entra al modo jefe (queda identificado hasta bloquear o por inactividad). */
 export function unlockBoss() {
-  open?.({ title: 'Modo jefe', onlyBoss: true, keep: true, done: () => {} })
+  open?.({ title: 'Modo administrador', onlyBoss: true, keep: true, done: () => {} })
 }
 
 export function PinGateHost() {
