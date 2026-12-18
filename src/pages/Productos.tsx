@@ -89,6 +89,11 @@ export function EditSheet({ init, onClose, onSaved, hideStock }: { init: Partial
   const save = () => {
     if (!f.name.trim()) return toast('Escribe el nombre del producto', 'coral')
     if (num(f.price) <= 0) return toast('Pon un precio mayor a 0', 'coral')
+    if (num(f.cost) < 0) return toast('El costo no puede ser negativo', 'coral')
+    if (num(f.stock) < 0 || num(f.min) < 0) return toast('El stock no puede ser negativo', 'coral')
+    const code = f.barcode.trim()
+    const dup = code ? useApp.getState().products.find(p => p.active && p.id !== init.id && p.store_id === (init.store_id ?? useApp.getState().deviceStoreId) && p.barcode === code) : undefined
+    if (dup) return toast(`Ese código de barras ya lo tiene «${dup.name}»`, 'coral')
     const savedId = act.saveProduct({
       id: init.id, name: f.name.trim(), price: Math.round(num(f.price)), cost: Math.round(num(f.cost)), barcode: f.barcode.trim(), sku: f.sku.trim().toUpperCase() || autoSku(f.name), unit: f.unit,
       min_stock: num(f.min), icon: init.icon && !isNew ? init.icon : guessIcon(f.name), ...(isNew ? { stock: num(f.stock) } : {}),

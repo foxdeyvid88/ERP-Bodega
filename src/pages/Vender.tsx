@@ -43,7 +43,7 @@ function Catalogo() {
     const c = code.trim().toLowerCase()
     const p = products.find(x => (x.barcode && x.barcode === c) || (x.sku && x.sku.toLowerCase() === c))
     if (!p) return false
-    useApp.getState().addToCart(p.id); toast(`${p.name} +1`); return true
+    const err = useApp.getState().addToCart(p.id); if (err) toast(err, 'coral'); else toast(`${p.name} +1`); return true
   }
   const goCobrar = () => (cart.length ? act.setScreen('cobrar') : toast('Agrega al menos un producto', 'coral'))
 
@@ -67,7 +67,7 @@ function Catalogo() {
         <div className="relative flex items-center mb-3">
           <span className="absolute left-4 text-muted"><Icon name="search" /></span>
           <input ref={search} value={q} inputMode="search" onChange={e => { const v = e.target.value; /* un código de barras completo se agrega solo; escanear de nuevo suma 1 */ if (/^\d{6,}$/.test(v.trim()) && addByCode(v)) setQ(''); else setQ(v) }} placeholder="Buscar o escanear código de barras"
-            onKeyDown={e => { if (e.key === 'Enter' && q.trim()) { if (addByCode(q)) setQ(''); else if (filtered.length === 1) { useApp.getState().addToCart(filtered[0].id); toast(`${filtered[0].name} +1`); setQ('') } } }}
+            onKeyDown={e => { if (e.key === 'Enter' && q.trim()) { if (addByCode(q)) setQ(''); else if (filtered.length === 1) { const err = useApp.getState().addToCart(filtered[0].id); if (err) toast(err, 'coral'); else { toast(`${filtered[0].name} +1`); setQ('') } } } }}
             className="w-full min-h-[52px] bg-white rounded-xl pl-11 pr-14 text-[15px] font-medium border border-line focus:outline-none focus:border-electric focus:ring-2 focus:ring-electric/20" />
           <button onClick={() => setScan(true)} aria-label="Escanear código de barras" className="pressable absolute right-2 w-10 h-10 rounded-lg bg-electricSoft text-electric flex items-center justify-center"><Icon name="camera" /></button>
         </div>
@@ -121,7 +121,7 @@ function Catalogo() {
 function WeightSheet({ p, onClose }: { p: Product; onClose: () => void }) {
   const [g, setG] = useState('')
   const n = parseInt(g || '0', 10)
-  const add = (grams: number) => { if (!grams) return toast('Ingresa los gramos', 'coral'); useApp.getState().addToCart(p.id, grams / 1000); toast(`${p.name} ${qtyUnit(grams / 1000, 'kg')}`); onClose() }
+  const add = (grams: number) => { if (!grams) return toast('Ingresa los gramos', 'coral'); const err = useApp.getState().addToCart(p.id, grams / 1000); if (err) return toast(err, 'coral'); toast(`${p.name} ${qtyUnit(grams / 1000, 'kg')}`); onClose() }
   return (
     <Sheet open onClose={onClose}>
       <h3 className="text-[20px] font-extrabold mb-1">{p.name}</h3>
@@ -194,7 +194,7 @@ function CartList() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button aria-label="Restar" onClick={() => act.setCartQty(line.key, Math.round((line.qty - step) * 1000) / 1000)} className="pressable w-8 h-8 rounded-lg bg-white border border-line font-extrabold">−</button>
             <span className={`${kg ? 'w-14' : 'w-7'} text-center font-extrabold text-[14px]`}>{kg ? qtyUnit(line.qty, 'kg') : qtyLabel(line.qty)}</span>
-            <button aria-label="Sumar" onClick={() => act.setCartQty(line.key, Math.round((line.qty + step) * 1000) / 1000)} className="pressable w-8 h-8 rounded-lg bg-white border border-line font-extrabold">+</button>
+            <button aria-label="Sumar" onClick={() => { const err = act.setCartQty(line.key, Math.round((line.qty + step) * 1000) / 1000); if (err) toast(err, 'coral') }} className="pressable w-8 h-8 rounded-lg bg-white border border-line font-extrabold">+</button>
             <button aria-label="Eliminar" onClick={() => act.setCartQty(line.key, 0)} className="pressable w-8 h-8 rounded-lg bg-critSoft text-crit flex items-center justify-center ml-1"><Icon name="trash" className="w-4 h-4" /></button>
           </div>
         </div>
@@ -216,7 +216,7 @@ function ProductCard({ p, qty }: { p: Product; qty: number }) {
       <p className="text-[22px] leading-none font-extrabold font-display mt-2">{clp(p.price)}<span className="text-[11px] font-semibold text-muted ml-1">{p.unit === 'kg' ? '/ kg' : ''}</span></p>
       <div className="mt-3">
         {qty > 0 && <p className="text-[11px] font-extrabold text-electricDark mb-1.5">En el carrito: {qtyUnit(qty, p.unit)}</p>}
-        <button onClick={() => (p.unit === 'kg' ? setWeigh(true) : act.addToCart(p.id))} aria-label={`Agregar ${p.name}`} className="pressable w-full min-h-[42px] rounded-xl bg-electricSoft text-electricDark font-bold text-[13px] flex items-center justify-center gap-1.5"><Icon name="plus" className="w-4 h-4" stroke={2.6} />Agregar</button>
+        <button onClick={() => { if (p.unit === 'kg') setWeigh(true); else { const err = act.addToCart(p.id); if (err) toast(err, 'coral') } }} aria-label={`Agregar ${p.name}`} className="pressable w-full min-h-[42px] rounded-xl bg-electricSoft text-electricDark font-bold text-[13px] flex items-center justify-center gap-1.5"><Icon name="plus" className="w-4 h-4" stroke={2.6} />Agregar</button>
       </div>
       {weigh && <WeightSheet p={p} onClose={() => setWeigh(false)} />}
     </article>
