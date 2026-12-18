@@ -17,7 +17,7 @@ Abre la app y pulsa **Probar en modo demo**. Usuarios del demo: PIN de venta: Do
 3. **Project Settings → API**: copia la URL y la clave `anon`/`publishable`.
 4. Las variables de este proyecto ya vienen en `.env.production` (valores públicos), así que al publicar no hace falta configurar nada más. Para probar en tu computador: copia `.env.example` a `.env.local` y ejecuta `npm install && npm run dev`.
    Publicado (Vercel o Netlify): importa el repositorio, comando `npm run build`, carpeta `dist`.
-5. Abre la app → **Crear cuenta** con tu correo → configura tu negocio (nombre, bodega, tu PIN de venta de 4 números y tu contraseña de jefe) → crea vendedores en **Equipo y roles**.
+5. Las cuentas las crea SYNTECH: **Authentication → Users → Add user** (Auto Confirm) y desactiva "Allow new users to sign up". Abre la app → entra con ese correo → configura tu negocio (nombre, bodega, tu PIN de venta de 4 números y tu contraseña de jefe) → crea vendedores en **Equipo y roles**.
 
 ## Cómo funciona
 

@@ -50,8 +50,8 @@ export interface StockMovement {
   reason: StockReason; note: string; staff_name: string; created_at: string; ref?: string | null
 }
 export const REASON_LABEL: Record<StockReason | 'venta' | 'anulacion', string> = {
-  ingreso: 'Ingreso', ajuste: 'Ajuste', merma: 'Merma', compra: 'Compra', traspaso_salida: 'Traspaso (salida)', traspaso_entrada: 'Traspaso (entrada)',
-  traspaso_anulado: 'Traspaso anulado', venta: 'Venta', anulacion: 'Venta anulada',
+  ingreso: 'Ingreso', ajuste: 'Ajuste', merma: 'Merma', compra: 'Compra', traspaso_salida: 'Envío a otra bodega', traspaso_entrada: 'Envío recibido',
+  traspaso_anulado: 'Envío anulado', venta: 'Venta', anulacion: 'Venta anulada',
 }
 export interface Supplier { id: string; name: string; rut: string; phone: string; email: string; payment_days: number; active: boolean }
 export interface Lot { id: string; store_id: string; product_id: string; lot_code: string; expires_on: string | null; qty_initial: number; qty_remaining: number; received_at: string }

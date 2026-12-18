@@ -18,8 +18,7 @@ export default function Compras() {
   const pending = payables.filter(p => !p.paid_at).length
   const tabs: [Tab, string][] = [['ordenes', 'Órdenes'], ['proveedores', 'Proveedores'], ['pagar', `Por pagar${pending ? ` (${pending})` : ''}`]]
   return (
-    <div className="px-5 pt-3 pb-10 max-w-4xl mx-auto">
-      <h1 className="text-[26px] font-extrabold mb-3">Compras y proveedores</h1>
+    <div className="pb-10">
       <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
         {tabs.map(([id, l]) => <button key={id} onClick={() => setTab(id)} className={`pressable shrink-0 px-3.5 py-2 rounded-full text-[13px] font-bold ${tab === id ? 'bg-electric text-white' : 'bg-white border border-line text-muted'}`}>{l}</button>)}
       </div>

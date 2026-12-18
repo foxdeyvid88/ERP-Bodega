@@ -2,18 +2,15 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { useApp, selectStaff, selectStore } from './state/store'
 import { SyntechLogo, Icon, Toaster, toast } from './ui/kit'
 import { ROLE_LABEL } from './lib/types'
-import { isBossRole, visibleNav, bottomIds, type NavId } from './nav'
+import { isBossRole, visibleNav, bottomIds, INV_SHORTCUT, type NavId } from './nav'
 import { cloudConfigured } from './lib/supabase'
 import { AuthScreen, Onboarding, StoreSetup } from './pages/Auth'
 import { PinGateHost, unlockBoss } from './ui/PinGate'
 import Vender from './pages/Vender'
-import Productos from './pages/Productos'
+import Inventario, { type InvTab } from './pages/Inventario'
 import Fiado from './pages/Fiado'
 import Caja from './pages/Caja'
 const Panel = lazy(() => import('./pages/Panel'))
-const Traspasos = lazy(() => import('./pages/Traspasos'))
-const Compras = lazy(() => import('./pages/Compras'))
-const Recepcion = lazy(() => import('./pages/Recepcion'))
 const Config = lazy(() => import('./pages/Config'))
 const Ventas = lazy(() => import('./pages/Ventas'))
 import Plan from './pages/Plan'
@@ -69,7 +66,8 @@ function Shell() {
   const all = blocks.flatMap(b => b.items)
   const bottom = bottomIds(staff.role).map(id => all.find(i => i.id === id)!).filter(Boolean)
   const fullScreenFlow = tab === 'vender' && screen !== 'vender'
-  const go = (id: NavId) => { setTab(id); setMenu(false) }
+  const [invTab, setInvTab] = useState<InvTab>('productos')
+  const go = (id: NavId) => { const sub = INV_SHORTCUT[id]; if (sub) { setInvTab(sub); setTab('inventario') } else setTab(id); setMenu(false) }
   const guest = !staff.id
   // quien entró como «Administrador» pasa directo a pedir la contraseña de jefe
   useEffect(() => { if (sessionStorage.getItem('bodega.entrar') === 'admin') { sessionStorage.removeItem('bodega.entrar'); unlockBoss() } else sessionStorage.removeItem('bodega.entrar') }, [])
@@ -127,10 +125,7 @@ function Shell() {
             {tab === 'vender' && <Vender />}
             {tab === 'caja' && <Caja />}
             {tab === 'ventas' && <Ventas go={go} />}
-            {tab === 'productos' && <Productos />}
-            {tab === 'recepcion' && <Recepcion />}
-            {tab === 'traspasos' && <Traspasos />}
-            {tab === 'compras' && isBoss && <Compras />}
+            {tab === 'inventario' && <Inventario tab={invTab} setTab={setInvTab} />}
             {tab === 'clientes' && <Fiado />}
             {tab === 'reportes' && isBoss && <Panel go={go} />}
             {tab === 'bodegas' && isBoss && <Plan section="bodegas" />}

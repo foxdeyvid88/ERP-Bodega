@@ -39,8 +39,7 @@ export default function Productos() {
 
   return (
     <div className="px-5 pt-3 pb-8 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-[26px] font-extrabold">Productos y stock</h1>
+      <div className="flex items-center justify-end mb-3">
         {boss && <div className="flex gap-2"><button className="btn-ghost !min-h-[44px]" onClick={() => setLabels(true)}><Icon name="tag" className="w-4 h-4" />Etiquetas</button><button className="btn-primary !min-h-[44px]" onClick={() => setEdit({ unit: 'unid.', min_stock: 5 })}><Icon name="plus" className="w-4 h-4" />Nuevo</button></div>}
       </div>
       <div className="relative flex items-center mb-3">
@@ -78,7 +77,7 @@ export default function Productos() {
   )
 }
 
-function EditSheet({ init, onClose }: { init: Partial<Product>; onClose: () => void }) {
+export function EditSheet({ init, onClose, onSaved, hideStock }: { init: Partial<Product>; onClose: () => void; onSaved?: (id: string) => void; hideStock?: boolean }) {
   const act = useApp.getState()
   const [f, setF] = useState({
     name: init.name ?? '', sku: init.sku ?? '', price: String(init.price ?? ''), cost: String(init.cost ?? ''), barcode: init.barcode ?? '',
@@ -90,11 +89,11 @@ function EditSheet({ init, onClose }: { init: Partial<Product>; onClose: () => v
   const save = () => {
     if (!f.name.trim()) return toast('Escribe el nombre del producto', 'coral')
     if (num(f.price) <= 0) return toast('Pon un precio mayor a 0', 'coral')
-    act.saveProduct({
+    const savedId = act.saveProduct({
       id: init.id, name: f.name.trim(), price: Math.round(num(f.price)), cost: Math.round(num(f.cost)), barcode: f.barcode.trim(), sku: f.sku.trim().toUpperCase() || autoSku(f.name), unit: f.unit,
       min_stock: num(f.min), icon: init.icon && !isNew ? init.icon : guessIcon(f.name), ...(isNew ? { stock: num(f.stock) } : {}),
     })
-    toast(isNew ? 'Producto creado' : 'Cambios guardados'); onClose()
+    toast(isNew ? 'Producto creado' : 'Cambios guardados'); onSaved?.(savedId); onClose()
   }
   return (
     <Sheet open onClose={onClose}>
@@ -109,7 +108,7 @@ function EditSheet({ init, onClose }: { init: Partial<Product>; onClose: () => v
           <Field label="Unidad"><select className="inp" value={f.unit} onChange={set('unit')}><option value="unid.">Por unidad</option><option value="kg">Por kilo (se vende por gramaje)</option><option value="litro">Por litro</option><option value="pack">Pack</option></select></Field>
           <Field label="Avisar si queda menos de"><input className="inp" inputMode="decimal" value={f.min} onChange={set('min')} /></Field>
         </div>
-        {isNew && <Field label="Stock inicial"><input className="inp" inputMode="decimal" value={f.stock} onChange={set('stock')} /></Field>}
+        {isNew && !hideStock && <Field label="Stock inicial"><input className="inp" inputMode="decimal" value={f.stock} onChange={set('stock')} /></Field>}
         <div className="grid grid-cols-2 gap-2.5">
           <Field label="SKU (código interno)"><input className="inp font-mono" value={f.sku} onChange={set('sku')} placeholder="Automático" /></Field>
           <Field label="Código de barras"><input className="inp" inputMode="numeric" value={f.barcode} onChange={set('barcode')} /></Field>
