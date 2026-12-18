@@ -71,10 +71,10 @@ function Catalogo() {
             className="w-full min-h-[52px] bg-white rounded-xl pl-11 pr-14 text-[15px] font-medium border border-line focus:outline-none focus:border-electric focus:ring-2 focus:ring-electric/20" />
           <button onClick={() => setScan(true)} aria-label="Escanear código de barras" className="pressable absolute right-2 w-10 h-10 rounded-lg bg-electricSoft text-electric flex items-center justify-center"><Icon name="camera" /></button>
         </div>
-        <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
-          <button onClick={() => setFreeOpen(true)} className="btn-soft !min-h-[40px] !px-3.5 text-[13px] shrink-0"><Icon name="calc" className="w-4 h-4" />Monto libre</button>
-          <button onClick={() => { if (cart.length) { act.holdCart(''); toast('Venta dejada en espera', 'warn') } else toast('No hay nada que dejar en espera', 'coral') }} className="btn-ghost !min-h-[40px] !px-3.5 text-[13px] shrink-0"><Icon name="pause" className="w-4 h-4" />Dejar en espera</button>
-          <button onClick={() => setHeldOpen(true)} className={`!min-h-[40px] !px-3.5 text-[13px] shrink-0 ${heldHere.length ? 'btn bg-warn text-black font-extrabold' : 'btn-ghost'}`}><Icon name="clock" className="w-4 h-4" />En espera{heldHere.length ? ` (${heldHere.length})` : ''}</button>
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          <button onClick={() => setFreeOpen(true)} className="btn-soft !min-h-[56px] !px-2 !flex-col !gap-0.5 text-[12px] leading-tight"><Icon name="calc" className="w-4 h-4" />Monto libre</button>
+          <button onClick={() => { if (cart.length) { act.holdCart(''); toast('Venta dejada en espera', 'warn') } else toast('No hay nada que dejar en espera', 'coral') }} className="btn-ghost !min-h-[56px] !px-2 !flex-col !gap-0.5 text-[12px] leading-tight"><Icon name="pause" className="w-4 h-4" />Dejar en espera</button>
+          <button onClick={() => setHeldOpen(true)} className={`!min-h-[56px] !px-2 !flex-col !gap-0.5 text-[12px] leading-tight ${heldHere.length ? 'btn bg-warn text-black font-extrabold' : 'btn-ghost'}`}><Icon name="clock" className="w-4 h-4" />En espera{heldHere.length ? ` (${heldHere.length})` : ''}</button>
         </div>
         {products.length === 0 && <div className="bodega-card p-6 text-center text-muted font-semibold">Aún no hay productos. Agrégalos en Productos y stock.</div>}
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -86,7 +86,7 @@ function Catalogo() {
         <h2 className="text-[15px] font-extrabold mb-2">Venta actual</h2>
         <CartList />
         <div className="flex justify-between font-extrabold text-[18px] mt-3"><span>Subtotal</span><span>{clp(total)}</span></div>
-        <button onClick={goCobrar} disabled={!cart.length} className="btn-primary w-full mt-3">Cobrar (F8) <Icon name="next" className="w-4 h-4" /></button>
+        <button onClick={goCobrar} disabled={!cart.length} className="btn-primary w-full mt-3">Cobrar<span className="hidden md:inline"> (F8)</span> <Icon name="next" className="w-4 h-4" /></button>
       </aside>
 
       <div className="md:hidden fixed left-4 right-4 bottom-[88px] z-20">
@@ -415,7 +415,7 @@ function Cobrar() {
         )}
       </div>
       <div className="p-4 bg-canvas border-t border-line safe-b">
-        <button onClick={confirm} className="btn-primary w-full !min-h-[56px] text-[16px]">Confirmar venta (F8)</button>
+        <button onClick={confirm} className="btn-primary w-full !min-h-[56px] text-[16px]">Confirmar venta<span className="hidden md:inline"> (F8)</span></button>
       </div>
 
       {discOpen && <DiscountSheet sub={sub} cap={cap} role={staff.role} current={discount} onClose={() => setDiscOpen(false)} />}

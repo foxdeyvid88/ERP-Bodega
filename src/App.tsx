@@ -113,7 +113,7 @@ function Shell() {
           <header className="md:hidden shrink-0 flex items-center justify-between gap-2 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2">
             <div className="min-w-0">
               <SyntechLogo dark={false} className="text-[17px]" />
-              <p className="text-[12px] font-semibold text-muted truncate mt-0.5">{store.name} · {guest ? 'Modo venta' : staff.name}</p>
+              <p className="text-[12px] font-semibold text-muted truncate mt-0.5">{store.name}{isBoss && <span className="ml-1.5 align-middle bg-electricSoft text-electricDark text-[10px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded-full">Administrador</span>}</p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <SyncBadge />
@@ -148,7 +148,7 @@ function Shell() {
       </div>
 
       <Drawer open={menu} onClose={() => setMenu(false)}>
-        <div className="flex items-center justify-between mb-3 pr-12"><div><h3 className="text-[20px] font-extrabold">{guest ? 'Modo venta' : staff.name}</h3><p className="text-[13px] text-muted">{guest ? 'Cada venta pide tu PIN' : ROLE_LABEL[staff.role]} · {store.name}</p></div><SyntechLogo dark={false} className="text-[16px]" /></div>
+        <div className="flex items-center justify-between mb-3 pr-12"><div><h3 className="text-[20px] font-extrabold">{guest ? 'Modo venta' : staff.name}</h3><p className="text-[13px] text-muted">{guest ? 'Cada venta pide tu PIN' : ROLE_LABEL[staff.role]} · {store.name}</p></div></div>
         <div className="space-y-3">
           {blocks.map(b => (
             <div key={b.title} className="md:hidden">
