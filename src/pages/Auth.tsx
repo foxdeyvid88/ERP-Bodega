@@ -69,6 +69,13 @@ export function AuthScreen({ cloud }: { cloud: boolean }) {
   )
 }
 
+const Section = ({ n, title, children }: { n: string; title: string; children: React.ReactNode }) => (
+  <section className="space-y-3">
+    <h2 className="flex items-center gap-2 text-[14px] font-extrabold"><span className="w-6 h-6 rounded-full bg-electric text-white text-[12px] flex items-center justify-center">{n}</span>{title}</h2>
+    {children}
+  </section>
+)
+
 export function Onboarding() {
   const [f, setF] = useState({ company: '', store: '', comuna: '', ownerName: '', pin: '', password: '' }); const [busy, setBusy] = useState(false)
   const upd = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
@@ -81,18 +88,24 @@ export function Onboarding() {
   }
   return (
     <Wrap>
-      <form onSubmit={submit} className="bodega-card p-5 space-y-3">
-        <h1 className="text-[20px] font-extrabold">Configura tu negocio</h1>
-        <div><label className="lbl">Nombre del negocio</label><input className="inp" required value={f.company} onChange={upd('company')} placeholder="Ej: Almacén Doña Rosa" /></div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div><label className="lbl">Primera bodega</label><input className="inp" required value={f.store} onChange={upd('store')} placeholder="Centro" /></div>
-          <div><label className="lbl">Comuna</label><input className="inp" value={f.comuna} onChange={upd('comuna')} /></div>
+      <form onSubmit={submit} className="bodega-card p-5 space-y-3.5" autoComplete="off">
+        <div>
+          <h1 className="text-[20px] font-extrabold">Configura tu negocio</h1>
+          <p className="text-[13px] text-muted font-medium">Es la primera vez que entras. Completa estos datos una sola vez; después puedes cambiar casi todo desde la app.</p>
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div><label className="lbl">Tu nombre</label><input className="inp" required value={f.ownerName} onChange={upd('ownerName')} /></div>
-          <div><label className="lbl">Tu PIN de venta (4 números)</label><input className="inp" inputMode="numeric" maxLength={4} required value={f.pin} onChange={upd('pin')} /></div>
-        </div>
-        <div><label className="lbl">Contraseña de jefe (para el modo administrador)</label><input className="inp" type="password" minLength={6} required value={f.password} onChange={upd('password')} placeholder="Mín. 6 caracteres" /></div>
+        <Section n="1" title="Tu negocio">
+          <div><label className="lbl">Nombre del negocio</label><input className="inp" required value={f.company} onChange={upd('company')} placeholder="Ej: Almacén Doña Rosa" /><p className="hint">Es el nombre que verán tus clientes en los comprobantes.</p></div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div><label className="lbl">Nombre de tu primera bodega</label><input className="inp" required value={f.store} onChange={upd('store')} placeholder="Ej: Centro" /></div>
+            <div><label className="lbl">Comuna</label><input className="inp" value={f.comuna} onChange={upd('comuna')} placeholder="Ej: Santiago" /></div>
+          </div>
+          <p className="hint -mt-1">Una bodega es un local o punto de venta. Si tienes más, las agregas después.</p>
+        </Section>
+        <Section n="2" title="Tú, el jefe">
+          <div><label className="lbl">Tu nombre</label><input className="inp" required autoComplete="off" value={f.ownerName} onChange={upd('ownerName')} placeholder="Ej: Rosa Pérez" /><p className="hint">Aparecerá en las ventas que hagas.</p></div>
+          <div><label className="lbl">Tu PIN de venta (4 números)</label><input className="inp" inputMode="numeric" maxLength={4} required autoComplete="off" value={f.pin} onChange={e => setF({ ...f, pin: e.target.value.replace(/\D/g, '') })} placeholder="Ej: 4821" /><p className="hint">Lo usarás cada vez que cobres o fíes, para que quede registrado que fuiste tú. Cada persona del local tiene el suyo.</p></div>
+          <div><label className="lbl">Contraseña de jefe (modo administrador)</label><input className="inp" type="password" name="clave-jefe" autoComplete="new-password" minLength={6} required value={f.password} onChange={upd('password')} placeholder="Mínimo 6 caracteres" /><p className="hint">Abre las partes del jefe: costos, reportes, equipo y configuración. <b>Debe ser distinta a la contraseña con la que entraste</b> y no se la des a los vendedores.</p></div>
+        </Section>
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'Creando…' : 'Crear mi bodega'}</button>
         <button type="button" className="w-full text-[13px] font-bold text-muted" onClick={() => void useApp.getState().signOut()}>Salir</button>
       </form>
