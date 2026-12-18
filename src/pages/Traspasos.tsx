@@ -4,6 +4,7 @@ import { Field, Icon, Sheet, SyntechLogo, toast } from '../ui/kit'
 import { clp, qtyLabel, relTime } from '../lib/format'
 import { buildKardex } from '../lib/kardex'
 import { withPin } from '../ui/PinGate'
+import { Scanner } from './Vender'
 import { REASON_LABEL, type Transfer } from '../lib/types'
 
 type Tab = 'movimientos' | 'mermas' | 'traspasos'
@@ -65,35 +66,70 @@ function Movimientos() {
 function Mermas({ boss }: { boss: boolean }) {
   const store = useApp(selectStore)!
   const products = useApp(s => s.products)
-  const [pid, setPid] = useState(''); const [qty, setQty] = useState(''); const [reason, setReason] = useState<'merma' | 'ajuste'>('merma'); const [dir, setDir] = useState<-1 | 1>(-1); const [note, setNote] = useState('')
-  const mine = products.filter(p => p.store_id === store.id && p.active).sort((a, b) => a.name.localeCompare(b.name))
+  const [pid, setPid] = useState(''); const [qty, setQty] = useState('1'); const [reason, setReason] = useState<'merma' | 'ajuste'>('merma'); const [dir, setDir] = useState<-1 | 1>(-1); const [note, setNote] = useState('')
+  const [q, setQ] = useState(''); const [scan, setScan] = useState(false)
+  const mine = useMemo(() => products.filter(p => p.store_id === store.id && p.active), [products, store.id])
   const p = mine.find(x => x.id === pid)
+  const matches = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    return t ? mine.filter(x => x.name.toLowerCase().includes(t) || x.barcode === t || x.sku?.toLowerCase() === t).slice(0, 5) : []
+  }, [q, mine])
+  const pick = (id: string) => { setPid(id); setQ(''); setQty('1') }
+  const byCode = (code: string) => { const c = code.trim().toLowerCase(); const x = mine.find(y => (y.barcode && y.barcode === c) || (y.sku && y.sku.toLowerCase() === c)); if (x) pick(x.id); return !!x }
+  const reasons = reason === 'merma' ? ['Vencido', 'Roto o dañado', 'Robo', 'Consumo propio'] : ['Conteo físico', 'Error al anotar']
   const save = () => {
-    const q = parseFloat(qty.replace(',', '.'))
-    if (!p) return toast('Elige un producto', 'coral')
-    if (!q || q <= 0) return toast('Indica la cantidad', 'coral')
-    if (!note.trim()) return toast('Escribe el motivo: es obligatorio.', 'coral')
+    const n = parseFloat(qty.replace(',', '.'))
+    if (!p) return toast('Escanea o busca el producto', 'coral')
+    if (!n || n <= 0) return toast('Indica la cantidad', 'coral')
+    if (!note.trim()) return toast('Elige o escribe el motivo', 'coral')
     withPin(() => {
-      const err = useApp.getState().adjustStock(p.id, (reason === 'merma' ? -1 : dir) * q, reason, note)
+      const err = useApp.getState().adjustStock(p.id, (reason === 'merma' ? -1 : dir) * n, reason, note)
       if (err) return toast(err, 'coral')
-      toast(reason === 'merma' ? 'Pérdida registrada' : 'Stock corregido'); setQty(''); setNote('')
+      toast(reason === 'merma' ? 'Pérdida registrada' : 'Stock corregido'); setPid(''); setQty('1'); setNote('')
     }, { always: true })
   }
   return (
     <div className="bodega-card p-4 space-y-3">
-      <p className="text-[13px] text-muted font-medium">Anota aquí lo que se perdió (vencido, roto, robado) para que el stock siga cuadrando. Siempre hay que escribir el motivo y queda en el historial.</p>
+      <p className="text-[13px] text-muted font-medium">{reason === 'merma' ? 'Anota aquí lo que se perdió para que el stock siga cuadrando.' : 'Si el conteo real no coincide con el sistema, corrígelo aquí.'} Escanea el producto o búscalo por nombre.</p>
       {boss && (
         <div className="grid grid-cols-2 gap-2">
-          {(['merma', 'ajuste'] as const).map(r => <button key={r} onClick={() => setReason(r)} className={`pressable py-2.5 rounded-xl text-[13px] font-bold ${reason === r ? 'bg-electric text-white' : 'bg-canvas text-muted'}`}>{r === 'merma' ? 'Se perdió producto' : 'Corregir el stock'}</button>)}
+          {(['merma', 'ajuste'] as const).map(r => <button key={r} onClick={() => { setReason(r); setNote('') }} className={`pressable py-2.5 rounded-xl text-[13px] font-bold ${reason === r ? 'bg-electric text-white' : 'bg-canvas text-muted'}`}>{r === 'merma' ? 'Se perdió producto' : 'Corregir el stock'}</button>)}
         </div>
       )}
-      <Field label="Producto"><select className="inp" value={pid} onChange={e => setPid(e.target.value)}><option value="">Elegir…</option>{mine.map(x => <option key={x.id} value={x.id}>{x.name} · stock {qtyLabel(x.stock)}</option>)}</select></Field>
-      <div className="grid grid-cols-2 gap-2.5">
-        <Field label="Cantidad"><input className="inp" inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} /></Field>
-        {reason === 'ajuste' && <Field label="Sentido"><select className="inp" value={dir} onChange={e => setDir(Number(e.target.value) as -1 | 1)}><option value={1}>Sumar</option><option value={-1}>Restar</option></select></Field>}
-      </div>
-      <Field label="Motivo (hay que escribirlo)"><input className="inp" value={note} onChange={e => setNote(e.target.value)} placeholder={reason === 'merma' ? 'Ej: vencido, botella rota' : 'Ej: conteo físico'} /></Field>
-      <button className="btn-primary w-full" onClick={save}>Registrar</button>
+      {!p ? (
+        <div className="relative">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"><Icon name="search" /></span>
+          <input autoFocus value={q} onChange={e => { const v = e.target.value; if (/^\d{6,}$/.test(v.trim()) && byCode(v)) return; setQ(v) }}
+            onKeyDown={e => { if (e.key === 'Enter' && matches.length === 1) pick(matches[0].id) }}
+            placeholder="Escanea el código de barras o busca por nombre" className="w-full min-h-[52px] bg-white rounded-xl pl-11 pr-14 text-[15px] font-medium border border-line focus:outline-none focus:border-electric focus:ring-2 focus:ring-electric/20" />
+          <button onClick={() => setScan(true)} aria-label="Escanear con la cámara" className="pressable absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg bg-electricSoft text-electric flex items-center justify-center"><Icon name="camera" /></button>
+          {matches.length > 0 && (
+            <div className="absolute z-10 left-0 right-0 mt-1 bg-white border border-line rounded-xl shadow-float overflow-hidden">
+              {matches.map(x => <button key={x.id} onClick={() => pick(x.id)} className="w-full text-left px-4 py-2.5 text-[14px] font-semibold border-b border-canvas last:border-0 hover:bg-canvas flex justify-between gap-2"><span>{x.name}</span><span className="text-muted text-[12px] shrink-0">stock {qtyLabel(x.stock)}</span></button>)}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-2xl border-2 border-electric bg-electricSoft/40 p-3 flex items-center justify-between gap-2">
+          <div className="min-w-0"><p className="font-extrabold text-[15px] truncate">{p.name}</p><p className="text-[12px] text-muted font-medium">En el sistema hay {qtyLabel(p.stock)} {p.unit}</p></div>
+          <button onClick={() => setPid('')} className="pressable shrink-0 text-[12px] font-bold text-electricDark px-3 py-2 rounded-lg bg-white border border-line">Cambiar</button>
+        </div>
+      )}
+      {p && (
+        <>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Field label={reason === 'merma' ? 'Cuántos se perdieron' : 'Cantidad'}><input className="inp !text-[18px] !font-extrabold" inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} /></Field>
+            {reason === 'ajuste' && <Field label="¿Sumar o restar?"><select className="inp" value={dir} onChange={e => setDir(Number(e.target.value) as -1 | 1)}><option value={1}>Sumar al stock</option><option value={-1}>Restar del stock</option></select></Field>}
+          </div>
+          <div>
+            <p className="lbl">Motivo</p>
+            <div className="flex flex-wrap gap-2 mb-2">{reasons.map(r => <button key={r} onClick={() => setNote(r)} className={`pressable px-3 py-2 rounded-full text-[13px] font-bold ${note === r ? 'bg-electric text-white' : 'bg-white border border-line text-muted'}`}>{r}</button>)}</div>
+            <input className="inp" value={note} onChange={e => setNote(e.target.value)} placeholder="O escribe otro motivo" />
+          </div>
+          <button className="btn-primary w-full" onClick={save}>Registrar</button>
+        </>
+      )}
+      {scan && <Scanner onClose={() => setScan(false)} onCode={c => { if (byCode(c)) setScan(false); else toast(`El código ${c} no está en tus productos`, 'coral') }} />}
     </div>
   )
 }

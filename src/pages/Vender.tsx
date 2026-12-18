@@ -224,7 +224,7 @@ function ProductCard({ p, qty }: { p: Product; qty: number }) {
 }
 
 /* ───────── Escáner de código de barras ───────── */
-function Scanner({ onClose, onCode }: { onClose: () => void; onCode: (c: string) => void }) {
+export function Scanner({ onClose, onCode }: { onClose: () => void; onCode: (c: string) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [manual, setManual] = useState('')
   const [msg, setMsg] = useState('Apunta la cámara al código de barras')

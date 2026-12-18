@@ -637,7 +637,7 @@ export const useApp = create<AppState>((set, get) => {
           const p = products.find(x => x.id === it.product_id)
           if (p) {
             products = products.map(x => x.id === p.id ? { ...x, stock: x.stock + qty, cost: it.unit_cost > 0 ? it.unit_cost : x.cost } : x)
-            movs.push({ ...mov(p, qty, 'compra', `OC-${po.folio}`), ref: `OC-${po.folio}` })
+            movs.push({ ...mov(p, qty, 'compra', `Pedido #${po.folio}`), ref: `Pedido #${po.folio}` })
             if (r.lot || r.expires_on) lots = [...lots, newLot(p, qty, r.lot, r.expires_on)]
           }
           total += qty * it.unit_cost

@@ -15,7 +15,7 @@ export default function Inventario({ tab, setTab }: { tab: InvTab; setTab: (t: I
     { id: 'productos', label: 'Productos', icon: 'productos', hint: 'Lo que tienes y cuánto te queda' },
     { id: 'recibir', label: 'Recibir', icon: 'boxplus', hint: 'Anota la mercadería que te llegó' },
     { id: 'movimientos', label: 'Movimientos', icon: 'swap', hint: 'Pérdidas, envíos a otra bodega e historial' },
-    ...(boss ? [{ id: 'compras' as InvTab, label: 'Compras', icon: 'compras', hint: 'Lo que le pides a tus proveedores' }] : []),
+    ...(boss ? [{ id: 'compras' as InvTab, label: 'Pedidos', icon: 'compras', hint: 'Lo que le pides a tus proveedores y lo que les debes' }] : []),
   ]
   const cur = tabs.find(t => t.id === tab) ?? tabs[0]
   return (
