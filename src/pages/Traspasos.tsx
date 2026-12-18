@@ -13,10 +13,9 @@ export default function Traspasos() {
   const staff = useApp(selectStaff)!
   const boss = staff.role !== 'cashier'
   const [tab, setTab] = useState<Tab>('movimientos')
-  const tabs: [Tab, string][] = [['movimientos', 'Movimientos'], ['mermas', boss ? 'Mermas y ajustes' : 'Mermas'], ...(boss ? [['traspasos', 'Traspasos'] as [Tab, string]] : [])]
+  const tabs: [Tab, string][] = [['movimientos', 'Historial'], ['mermas', boss ? 'Mermas y ajustes' : 'Mermas'], ...(boss ? [['traspasos', 'Envíos entre bodegas'] as [Tab, string]] : [])]
   return (
-    <div className="px-5 pt-3 pb-10 max-w-4xl mx-auto">
-      <h1 className="text-[26px] font-extrabold mb-3">Traspasos</h1>
+    <div className="pb-10">
       <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
         {tabs.map(([id, l]) => <button key={id} onClick={() => setTab(id)} className={`pressable shrink-0 px-3.5 py-2 rounded-full text-[13px] font-bold ${tab === id ? 'bg-electric text-white' : 'bg-white border border-line text-muted'}`}>{l}</button>)}
       </div>
@@ -120,7 +119,7 @@ function Envios() {
             <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full capitalize ${tone[t.status]}`}>{t.status}</span>
           </button>
         ))}
-        {!transfers.length && <div className="bodega-card p-6 text-center text-muted font-semibold">Aún no hay traspasos.</div>}
+        {!transfers.length && <div className="bodega-card p-6 text-center text-muted font-semibold">Aún no hay envíos entre bodegas.</div>}
       </div>
       {make && <NewTransfer from={deviceStore ?? stores[0].id} onClose={() => setMake(false)} onDone={t => { setMake(false); setGuide(t) }} />}
       {guide && <Guide t={transfers.find(x => x.id === guide.id) ?? guide} onClose={() => setGuide(null)} />}
@@ -137,11 +136,11 @@ function NewTransfer({ from: f0, onClose, onDone }: { from: string; onClose: () 
   const send = () => {
     const r = useApp.getState().createTransfer({ from, to, items, note: note.trim() })
     if ('error' in r) return toast(r.error, 'coral')
-    toast(`Traspaso TR-${r.folio} enviado`); onDone(r)
+    toast(`Envío TR-${r.folio} enviado`); onDone(r)
   }
   return (
     <Sheet open onClose={onClose}>
-      <h3 className="text-[20px] font-extrabold mb-3">Nuevo traspaso</h3>
+      <h3 className="text-[20px] font-extrabold mb-3">Nuevo envío a otra bodega</h3>
       <div className="grid grid-cols-2 gap-2.5 mb-3">
         <Field label="Sale de"><select className="inp" value={from} onChange={e => { setFrom(e.target.value); setQtys({}); if (e.target.value === to) setTo(stores.find(s => s.id !== e.target.value)?.id ?? '') }}>{stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label="Llega a"><select className="inp" value={to} onChange={e => setTo(e.target.value)}>{stores.filter(s => s.id !== from).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
@@ -183,7 +182,7 @@ function Guide({ t, onClose }: { t: Transfer; onClose: () => void }) {
         <button className="btn-ghost" onClick={onClose}>Cerrar</button>
         {t.status === 'enviado' && <>
           <button className="btn-primary" onClick={() => { useApp.getState().receiveTransfer(t.id); toast('Recibido: stock sumado a la bodega destino'); onClose() }}>Marcar recibido</button>
-          <button className="btn-coral" onClick={() => { if (confirm('¿Anular el traspaso? El stock vuelve a la bodega de origen.')) { useApp.getState().cancelTransfer(t.id); toast('Traspaso anulado', 'coral'); onClose() } }}>Anular</button>
+          <button className="btn-coral" onClick={() => { if (confirm('¿Anular el envío? El stock vuelve a la bodega de origen.')) { useApp.getState().cancelTransfer(t.id); toast('Traspaso anulado', 'coral'); onClose() } }}>Anular</button>
         </>}
       </div>
     </Sheet>

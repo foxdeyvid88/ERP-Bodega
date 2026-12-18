@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
-import { useApp, selectStore } from '../state/store'
+import { useApp, selectStore, selectStaff } from '../state/store'
 import { Field, Icon, toast } from '../ui/kit'
-import { withPin } from '../ui/PinGate'
+import { withPin, unlockBoss } from '../ui/PinGate'
+import { EditSheet } from './Productos'
 import { clp, qtyUnit } from '../lib/format'
 
 interface Line { productId: string; qty: string; cost: string; lot: string; expires: string }
@@ -14,6 +15,8 @@ export default function Recepcion() {
   const [doc, setDoc] = useState(''); const [supplier, setSupplier] = useState('')
   const [lines, setLines] = useState<Line[]>([]); const [q, setQ] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const boss = useApp(selectStaff).role !== 'cashier'
+  const [creating, setCreating] = useState(false)
 
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase()
@@ -42,8 +45,7 @@ export default function Recepcion() {
   }
 
   return (
-    <div className="px-5 pt-3 pb-10 max-w-3xl mx-auto">
-      <h1 className="text-[26px] font-extrabold">Recepción de mercadería</h1>
+    <div className="px-5 pt-2 pb-10">
       <p className="text-[13px] text-muted font-medium mb-3">Escanea o busca cada producto de la factura o guía. Al confirmar, todo suma al stock de {store.name}.</p>
       <div className="grid grid-cols-2 gap-2.5 mb-3">
         <Field label="N° de factura o guía"><input className="inp" value={doc} onChange={e => setDoc(e.target.value)} placeholder="Ej: 48213" /></Field>
@@ -60,7 +62,12 @@ export default function Recepcion() {
           </div>
         )}
       </div>
-      {q.trim().length > 0 && matches.length === 0 && <p className="text-[12px] text-crit font-semibold mb-3">No existe en el catálogo. Créalo primero en Productos y stock.</p>}
+      {q.trim().length > 0 && matches.length === 0 && (
+        <button onClick={() => (boss ? setCreating(true) : unlockBoss())} className="pressable w-full mb-3 min-h-[52px] rounded-2xl border-2 border-dashed border-electric text-electricDark font-bold text-[14px] flex items-center justify-center gap-2">
+          <Icon name="plus" className="w-4 h-4" />Producto nuevo: «{q.trim()}»{!boss && <span className="text-[11px] font-semibold text-muted">(pide la clave del jefe)</span>}
+        </button>
+      )}
+      {creating && <EditSheet hideStock init={/^\d{6,}$/.test(q.trim()) ? { barcode: q.trim(), unit: 'unid.', min_stock: 5, stock: 0 } : { name: q.trim(), unit: 'unid.', min_stock: 5, stock: 0 }} onClose={() => setCreating(false)} onSaved={id => add(id)} />}
 
       <div className="space-y-2.5">
         {lines.map(l => {
