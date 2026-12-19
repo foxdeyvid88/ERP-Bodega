@@ -5,16 +5,17 @@ import { clp, qtyLabel, relTime } from '../lib/format'
 import { buildKardex } from '../lib/kardex'
 import { withPin } from '../ui/PinGate'
 import { Scanner } from './Vender'
+import Conteo from './Conteo'
 import { REASON_LABEL, type Transfer } from '../lib/types'
 
-type Tab = 'movimientos' | 'mermas' | 'traspasos'
+type Tab = 'movimientos' | 'mermas' | 'conteo' | 'traspasos'
 
 /** Traspasos: historial inmutable de entradas y salidas (kardex), mermas y ajustes con motivo obligatorio, y traspasos entre bodegas con guía. */
 export default function Traspasos() {
   const staff = useApp(selectStaff)!
   const boss = staff.role !== 'cashier'
   const [tab, setTab] = useState<Tab>('movimientos')
-  const tabs: [Tab, string][] = [['movimientos', 'Historial'], ['mermas', boss ? 'Pérdidas y ajustes' : 'Pérdidas'], ...(boss ? [['traspasos', 'Envíos entre bodegas'] as [Tab, string]] : [])]
+  const tabs: [Tab, string][] = [['movimientos', 'Historial'], ['mermas', boss ? 'Pérdidas y ajustes' : 'Pérdidas'], ...(boss ? [['conteo', 'Conteo físico'] as [Tab, string]] : []), ...(boss ? [['traspasos', 'Envíos entre bodegas'] as [Tab, string]] : [])]
   return (
     <div className="pb-10">
       <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
@@ -22,6 +23,7 @@ export default function Traspasos() {
       </div>
       {tab === 'movimientos' && <Movimientos />}
       {tab === 'mermas' && <Mermas boss={boss} />}
+      {tab === 'conteo' && boss && <Conteo />}
       {tab === 'traspasos' && boss && <Envios />}
     </div>
   )
@@ -76,7 +78,7 @@ function Mermas({ boss }: { boss: boolean }) {
   }, [q, mine])
   const pick = (id: string) => { setPid(id); setQ(''); setQty('1') }
   const byCode = (code: string) => { const c = code.trim().toLowerCase(); const x = mine.find(y => (y.barcode && y.barcode === c) || (y.sku && y.sku.toLowerCase() === c)); if (x) pick(x.id); return !!x }
-  const reasons = reason === 'merma' ? ['Vencido', 'Roto o dañado', 'Robo', 'Consumo propio'] : ['Conteo físico', 'Error al anotar']
+  const reasons = reason === 'merma' ? ['Vencido', 'Roto o dañado', 'Robo', 'Consumo propio', 'Devolución a proveedor'] : ['Error al anotar', 'Producto encontrado', 'Devolución de cliente', 'Regalo o muestra']
   const save = () => {
     const n = parseFloat(qty.replace(',', '.'))
     if (!p) return toast('Escanea o busca el producto', 'coral')

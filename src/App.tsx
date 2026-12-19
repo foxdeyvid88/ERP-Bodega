@@ -118,7 +118,7 @@ function Shell() {
           <header className="md:hidden shrink-0 flex items-center justify-between gap-2 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2">
             <div className="min-w-0">
               <SyntechLogo dark={false} className="text-[17px]" />
-              <p className="text-[12px] font-semibold text-muted truncate mt-0.5">{store.name}{isBoss && <span className="ml-1.5 align-middle bg-electricSoft text-electricDark text-[10px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded-full">Administrador</span>}</p>
+              <p className="text-[12px] font-semibold text-muted truncate mt-0.5">{store.name}{isBoss && <span className="ml-1.5 align-middle bg-electricSoft text-electricDark text-[10px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded-full">Admin</span>}</p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <SyncBadge />

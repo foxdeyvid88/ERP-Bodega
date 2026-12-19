@@ -7,6 +7,7 @@ import { Field, Icon, Sheet, toast } from '../ui/kit'
 import { clp, qtyLabel } from '../lib/format'
 import { guessIcon } from '../lib/icons'
 import type { Product } from '../lib/types'
+import ImportarProductos from './ImportarProductos'
 
 const autoSku = (name: string) => {
   const base = name.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'PRD'
@@ -27,6 +28,7 @@ export default function Productos() {
   const [edit, setEdit] = useState<Partial<Product> | null>(null)
   const [restock, setRestock] = useState<Product | null>(null)
   const [labels, setLabels] = useState(false)
+  const [importar, setImportar] = useState(false)
   const boss = staff.role !== 'cashier'
 
   const list = all.filter(p => p.store_id === store.id && p.active).filter(p => {
@@ -40,7 +42,7 @@ export default function Productos() {
   return (
     <div className="px-5 pt-3 pb-8 max-w-4xl mx-auto">
       <div className="flex items-center justify-end mb-3">
-        {boss && <div className="flex gap-2"><button className="btn-ghost !min-h-[44px]" onClick={() => setLabels(true)}><Icon name="tag" className="w-4 h-4" />Etiquetas</button><button className="btn-primary !min-h-[44px]" onClick={() => setEdit({ unit: 'unid.', min_stock: 5 })}><Icon name="plus" className="w-4 h-4" />Nuevo</button></div>}
+        {boss && <div className="flex gap-2"><button className="btn-ghost !min-h-[44px]" onClick={() => setImportar(true)}><Icon name="boxplus" className="w-4 h-4" />Importar</button><button className="btn-ghost !min-h-[44px]" onClick={() => setLabels(true)}><Icon name="tag" className="w-4 h-4" />Etiquetas</button><button className="btn-primary !min-h-[44px]" onClick={() => setEdit({ unit: 'unid.', min_stock: 5 })}><Icon name="plus" className="w-4 h-4" />Nuevo</button></div>}
       </div>
       <div className="relative flex items-center mb-3">
         <span className="absolute left-3.5 text-muted"><Icon name="search" /></span>
@@ -49,6 +51,13 @@ export default function Productos() {
       <div className="flex gap-2 mb-3">
         {(['Todos', 'Queda poco', 'Sin stock'] as const).map(f => <button key={f} onClick={() => setFilter(f)} className={`pressable px-3.5 py-2 rounded-full text-[13px] font-bold ${filter === f ? 'bg-electric text-white' : 'bg-white border border-line text-muted'}`}>{f}</button>)}
       </div>
+      {boss && all.filter(p => p.store_id === store.id && p.active).length === 0 && (
+        <div className="bodega-card p-5 text-center mb-3">
+          <p className="text-[16px] font-extrabold">Aún no tienes productos</p>
+          <p className="text-[13px] text-muted font-medium mb-3">Si ya tienes tu lista en Excel, súbela y quedan todos cargados con su stock.</p>
+          <button className="btn-primary" onClick={() => setImportar(true)}><Icon name="boxplus" className="w-4 h-4" />Cargar mis productos</button>
+        </div>
+      )}
       <div className="grid md:grid-cols-2 gap-3">
         {list.map(p => {
           const low = p.stock > 0 && p.stock <= p.min_stock, out = p.stock <= 0
@@ -70,6 +79,7 @@ export default function Productos() {
         })}
         {!list.length && <div className="bodega-card p-6 text-center text-muted font-semibold md:col-span-2">No hay productos con ese filtro.</div>}
       </div>
+      {importar && <ImportarProductos onClose={() => setImportar(false)} />}
       {labels && <LabelsSheet products={list} onClose={() => setLabels(false)} />}
       {edit && <EditSheet init={edit} onClose={() => setEdit(null)} />}
       {restock && <RestockSheet p={restock} onClose={() => setRestock(null)} />}

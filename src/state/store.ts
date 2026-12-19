@@ -5,6 +5,7 @@ import { hashPin, newSalt, verifyPin } from '../lib/pin'
 import { friendlyError, isNetworkError } from '../lib/errors'
 import { nowIso, uid } from '../lib/format'
 import { guessIcon } from '../lib/icons'
+import type { ImportRow } from '../lib/importar'
 import { summarizeShift } from '../lib/cash'
 import { buildDemo } from './seed'
 import { isBossRole } from '../nav'
@@ -117,6 +118,8 @@ interface AppState extends Data {
 
   // productos
   saveProduct(p: Partial<Product> & { name: string; price: number }): string
+  /** Carga inicial: crea los productos nuevos (con su stock) y actualiza nombre, precio y costo de los que ya existen. Solo jefe. */
+  importProducts(rows: ImportRow[]): { created: number; updated: number }
   archiveProduct(id: string): void
   restock(productId: string, qty: number, cost: number | null, note: string, lot?: string, expires?: string | null): void
   adjustStock(productId: string, delta: number, reason: 'merma' | 'ajuste', note: string): string | null
@@ -506,6 +509,26 @@ export const useApp = create<AppState>((set, get) => {
       set(s => ({ products: [...s.products, prod] }))
       enqueue(productRpc(prod, prod.stock))
       return prod.id
+    },
+    importProducts(rows) {
+      const storeId = get().deviceStoreId
+      if (!storeId || !isBossRole(currentStaff()?.role ?? 'cashier')) return { created: 0, updated: 0 }
+      const ops: NewOp[] = [], add: Product[] = [], upd = new Map<string, Product>()
+      for (const r of rows) {
+        if (r.status === 'nuevo') {
+          const prod: Product = { id: uid(), store_id: storeId, name: r.name, unit: r.unit, barcode: r.barcode, price: r.price, cost: r.cost, stock: r.stock, min_stock: r.min, icon: guessIcon(r.name), active: true }
+          add.push(prod); ops.push(productRpc(prod, prod.stock))
+        } else if (r.status === 'actualiza') {
+          const ex = get().products.find(x => x.id === r.existingId && x.store_id === storeId)
+          if (!ex) continue
+          const next: Product = { ...ex, name: r.name, price: r.price, cost: r.cost, active: true }
+          upd.set(ex.id, next); ops.push(productRpc(next))
+        }
+      }
+      if (!ops.length) return { created: 0, updated: 0 }
+      set(s => ({ products: [...s.products.map(p => upd.get(p.id) ?? p), ...add] }))
+      enqueue(...ops)
+      return { created: add.length, updated: upd.size }
     },
     archiveProduct(id) {
       const p = get().products.find(x => x.id === id)
